@@ -1,0 +1,27 @@
+{
+  "leapp_run_id": "00000000-0000-0000-0000-0000000delta",
+  "entries": [
+    {
+      "title": "Actor failed while checking the boot loader",
+      "hostname": "delta.example.com",
+      "severity": "high",
+      "key": "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0",
+      "summary": "The check could not be completed, so the report may be incomplete.",
+      "groups": [
+        "error",
+        "boot"
+      ]
+    },
+    {
+      "title": "Possible problems with remote login using root account",
+      "hostname": "delta.example.com",
+      "severity": "high",
+      "key": "b6d2a1c0e9f84a7d8c3b2a1f0e9d8c7b6a5f4e3d",
+      "summary": "Remote login as root may stop working after the upgrade.",
+      "groups": [
+        "authentication",
+        "ssh"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+---
+# Merge the fetched per-host leapp reports into one JSON report.
+#
+# Required variables:
+# __leapp_reports_controller_dir
+# __leapp_consolidated_json_basename
+
+- name: consolidate_reports | Record the policy of this host
+  ansible.builtin.set_fact:
+    __leapp_consolidation_policy:
+      known_inhibitors: "{{ leapp_known_inhibitors | default([], true) | sort | unique | list }}"
+      high_sev_as_inhibitors: "{{ leapp_high_sev_as_inhibitors | default(false, true) | bool }}"
+
+- name: consolidate_reports | Consolidate the fetched leapp reports
+  vars:
+    # The policy of the hosts that differ from the one of the host running this task.
+    # All hosts of the run are checked, as reports of earlier plays are consolidated too.
+    __leapp_policy_hosts: >-
+      {%- set ns = namespace(policies={}) -%}
+      {%- for host in hostvars -%}
+      {%- set policy = hostvars[host].__leapp_consolidation_policy | default(none) -%}
+      {%- if policy is not none and policy != __leapp_consolidation_policy -%}
+      {%- set _ = ns.policies.update({host: policy}) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ ns.policies | to_json }}
+  infra.leapp.leapp_consolidated_report:
+    src: "{{ __leapp_reports_controller_dir }}"
+    dest: "{{ __leapp_reports_controller_dir }}/{{ __leapp_consolidated_json_basename }}"
+    expected_hosts: "{{ ansible_play_hosts_all }}"
+    known_inhibitors: "{{ __leapp_consolidation_policy.known_inhibitors }}"
+    high_sev_as_inhibitors: "{{ __leapp_consolidation_policy.high_sev_as_inhibitors }}"
+    host_policies: "{{ __leapp_policy_hosts | from_json }}"
+    remediation_key_map: "{{ __leapp_inhibitors_key_map }}"
+    remediation_title_map: "{{ __leapp_inhibitors_title_map }}"
+  delegate_to: localhost
+  # Do not run as root on the controller node
+  become: false
+  run_once: true
+  register: __leapp_consolidated_report
+  # A failure is shown and counted as ignored, but does not fail the analysis
+  ignore_errors: true
+
+- name: consolidate_reports | Display consolidated report location
+  ansible.builtin.debug:
+    msg: |
+      Consolidated leapp analysis report: {{ __leapp_consolidated_report.dest }}
+      Hosts per status: {% for status, count in __leapp_consolidated_report.status_counts.items() if count %}{{ status }}={{ count }} {% endfor %}
+  run_once: true
+  when:
+    - __leapp_consolidated_report is not failed
+    - __leapp_consolidated_report.dest | default(none, true) is not none
+
+...
