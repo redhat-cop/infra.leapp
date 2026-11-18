@@ -64,6 +64,37 @@ See comments in defaults/main.yml for additional details.
 | leapp_copy_reports                          | Boolean           | true                        | Copy leapp report files (JSON and text) from managed nodes to the controller. Reports are stored in the directory defined by the `leapp_workdir_controller` variable in a timestamped directory |
 | leapp_create_remediation_hostvars           | Boolean           | true                        | Create host_vars files and a remediation playbook on the controller in a directory defined by the `leapp_workdir_controller` variable. Each host gets its own host_vars file with `leapp_remediation_todo` variable. A `remediate.yml` playbook is created that uses these host variables. |
 | leapp_secure_logging                        | Boolean           | true                        | When `true`, tasks that handle sensitive data (such as Satellite credentials) have logging suppressed. Set to `false` to allow logging of these tasks for debugging. |
+| leapp_consolidate_reports                   | Boolean           | true                        | Write `consolidated-analysis.json` and `consolidated-analysis.html` with the findings of all analyzed hosts next to the per-host reports. Requires `leapp_copy_reports`. See [Consolidated analysis report](#consolidated-analysis-report). |
+
+## Consolidated analysis report
+
+When `leapp_copy_reports` and `leapp_consolidate_reports` are `true`, the role merges the fetched
+reports of all hosts into two files in the timestamped report directory on the controller:
+
+- `consolidated-analysis.json`: findings grouped by severity and leapp entry key, with the
+  affected hosts and remediations, plus a `metadata` object with the hosts, the hosts without a
+  report (`missing_hosts`), the number of reports analyzed or skipped, and whether the report is
+  complete.
+- `consolidated-analysis.html`: the same data as tables, with a banner and a "Hosts without a
+  report" table if the report is incomplete.
+
+Findings flagged as inhibitors are listed first, whatever severity leapp recorded. If a report's
+own hostname differs from the inventory hostname, both are shown.
+
+To opt out, set `leapp_consolidate_reports: false`.
+
+Notes:
+
+- A host of the play with no report is listed as missing and the report is marked incomplete.
+  This covers hosts that failed, were unreachable, skipped the role, or were not reached yet.
+- A report that cannot be parsed is skipped with a warning and the output is marked incomplete.
+- If no report is found, no file is written.
+- If the files cannot be written, the error is shown and ignored, and the analysis continues.
+- Under `serial`, consolidation runs once per batch, and the last batch writes the complete
+  report. Until then, hosts of later batches are listed as missing. Under `strategy: free`, it
+  runs on every host, and Ansible warns that `run_once` is not supported with this strategy.
+- If one run has several plays with different hosts, each play rewrites the file with the
+  findings of all reports so far, but lists only its own hosts as missing.
 
 ## Example playbook
 
