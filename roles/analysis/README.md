@@ -64,6 +64,61 @@ See comments in defaults/main.yml for additional details.
 | leapp_copy_reports                          | Boolean           | true                        | Copy leapp report files (JSON and text) from managed nodes to the controller. Reports are stored in the directory defined by the `leapp_workdir_controller` variable in a timestamped directory |
 | leapp_create_remediation_hostvars           | Boolean           | true                        | Create host_vars files and a remediation playbook on the controller in a directory defined by the `leapp_workdir_controller` variable. Each host gets its own host_vars file with `leapp_remediation_todo` variable. A `remediate.yml` playbook is created that uses these host variables. |
 | leapp_secure_logging                        | Boolean           | true                        | When `true`, tasks that handle sensitive data (such as Satellite credentials) have logging suppressed. Set to `false` to allow logging of these tasks for debugging. |
+| leapp_consolidate_reports                   | Boolean           | true                        | Write `consolidated-analysis.json` with the status and findings of all analyzed hosts next to the per-host reports. Requires `leapp_copy_reports`. See [Consolidated analysis report](#consolidated-analysis-report). |
+
+## Consolidated analysis report
+
+When `leapp_copy_reports` and `leapp_consolidate_reports` are `true`, the role merges the fetched
+reports of all hosts into `consolidated-analysis.json` in the timestamped report directory on the
+controller. Set `leapp_consolidate_reports: false` to opt out.
+
+The file has these top-level keys:
+
+- `schema_version`: `1`. It changes only when existing fields change or are removed.
+- `metadata`: whether the report is `complete`, the unparsable reports, `missing_hosts` and the
+  `policy` used (`known_inhibitors`, `high_sev_as_inhibitors`).
+- `summary`: the number of hosts per status, the number of findings per severity, and the
+  `blocking_findings` keys, most blocked hosts first.
+- `hosts`: one entry per host, with its `status`, its `counts` (per severity, `blocking`, and
+  `known` for the entries that block only if not known), the keys of its `findings` and the
+  `remediate_tasks` that fix its blocking findings.
+- `findings`: one entry per leapp entry key, with the text, leapp's `severity`, the flags
+  `inhibitor`, `error`, `known` and `blocking`, the `remediate_task`, the `hosts` that report it
+  and the `blocking_hosts` where it blocks the upgrade.
+
+An entry blocks the upgrade of its host with the same rules as the role: its key is not in
+`leapp_known_inhibitors`, and it is an inhibitor, has the `error` group, or is `high` while
+`leapp_high_sev_as_inhibitors` is `true`. A finding is `blocking` if it blocks on at least one
+host, because the same key can block on one host and not on another. Known inhibitors are kept
+with `known: true`.
+`remediate_task` is the `remediate` task for the finding, if there is one.
+
+Host status, first match wins:
+
+| Status | Meaning |
+|---|---|
+| `missing` | The host is in the play but has no report. |
+| `unparsable` | The report cannot be parsed. |
+| `error` | A leapp check failed (`error` group). |
+| `blocked_manual` | A blocking finding has no `remediate` task. |
+| `blocked_remediable` | Every blocking finding has a `remediate` task. |
+| `warnings` | A `high` finding does not block. |
+| `ready` | None of the above. |
+
+Notes:
+
+- When hosts report different text for one key, the file has the most common text and the number
+  of `variants`. The text of each host is in its own `leapp-report.json`, given as
+  `hosts.<name>.report`.
+- A missing or unparsable report makes `metadata.complete` false. A host skipped by a
+  conditional role is missing as well.
+- If no report is found, no file is written.
+- If the file cannot be written, the error is shown and ignored, and the analysis continues.
+- Under `serial`, consolidation runs once per batch, and the last batch writes the complete
+  report. Until then, hosts of later batches are missing. Under `strategy: free`, it runs on
+  every host, and Ansible warns that `run_once` is not supported with this strategy.
+- If one run has several plays with different hosts, each play rewrites the file with the
+  findings of all reports so far, but lists only its own hosts as missing.
 
 ## Example playbook
 

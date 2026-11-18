@@ -1,0 +1,5 @@
+---
+minor_changes:
+  - analysis - Add ``leapp_consolidate_reports`` (default ``true``) to write ``consolidated-analysis.json``,
+    with the status of every host and the findings of all analyzed hosts, next to the per-host
+    reports on the controller. Hosts without a report are listed as missing.
