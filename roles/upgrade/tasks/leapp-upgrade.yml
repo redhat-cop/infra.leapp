@@ -15,6 +15,15 @@
       leapp_check_analysis_results variable to false.
   when: leapp_check_analysis_results
 
+- name: leapp-upgrade | Register with activation key
+  ansible.builtin.include_role:
+    name: infra.leapp.common
+    tasks_from: register-rhsm.yml
+  vars:
+    __leapp_register_organization: "{{ __leapp_rhsm_organization }}"
+    __leapp_register_activation_key: "{{ __leapp_rhsm_activation_key }}"
+  when: __leapp_upgrade_rhsm_register | bool
+
 - name: leapp-upgrade | Include pre_upgrade_update.yml
   ansible.builtin.include_role:
     name: infra.leapp.common

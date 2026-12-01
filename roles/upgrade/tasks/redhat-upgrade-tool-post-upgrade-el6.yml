@@ -7,13 +7,11 @@
 - name: redhat-upgrade-tool-post-upgrade-el6 | Register with post-leapp Satellite activation key
   ansible.builtin.include_role:
     name: infra.leapp.common
-    tasks_from: register-satellite-el6.yml
+    tasks_from: register-rhsm-el6.yml
   vars:
-    satellite_organization: "{{ leapp_satellite_organization }}"
-    satellite_activation_key: "{{ leapp_satellite_activation_key_post_upgrade }}"
-  when:
-    - leapp_upgrade_type == 'satellite'
-    - leapp_satellite_activation_key_post_upgrade != leapp_satellite_activation_key
+    __leapp_register_organization: "{{ leapp_satellite_organization }}"
+    __leapp_register_activation_key: "{{ leapp_satellite_activation_key_post_upgrade }}"
+  when: __leapp_upgrade_satellite_register_post_upgrade | bool
 
 - name: redhat-upgrade-tool-post-upgrade-el6 | Include custom_local_repos for local_repos_post_upgrade
   vars:
