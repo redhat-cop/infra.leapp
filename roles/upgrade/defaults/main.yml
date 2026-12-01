@@ -15,6 +15,11 @@ leapp_repos_enabled: []
 # leapp_rhel_7_network_install_repo_url: http://capsule1.example.com/pub/ISO/RHEL7.9
 leapp_rhel_7_network_install_repo_url: "{{ rhel_7_network_install_repo_url | default('http://capsule1.example.com/pub/ISO/RHEL7.9') }}"
 
+# Organization and activation key to register with Red Hat CDN when
+# leapp_upgrade_type is "cdn". Leave both empty to use the existing registration.
+leapp_cdn_organization: ""
+leapp_cdn_activation_key: ""
+
 # Satellite Organization and Activation Keys are required if using Satellite to change content views
 # unless the content view already in use has all required repositories.
 leapp_satellite_organization: ""

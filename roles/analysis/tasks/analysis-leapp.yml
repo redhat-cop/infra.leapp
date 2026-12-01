@@ -1,6 +1,15 @@
 ---
 - name: analysis-leapp | Perform preupgrade analysis and collect logs
   block:
+    - name: analysis-leapp | Register with activation key
+      ansible.builtin.include_role:
+        name: infra.leapp.common
+        tasks_from: register-rhsm.yml
+      vars:
+        __leapp_register_organization: "{{ __leapp_rhsm_organization }}"
+        __leapp_register_activation_key: "{{ __leapp_rhsm_activation_key }}"
+      when: __leapp_analysis_rhsm_register | bool
+
     - name: analysis-leapp | Include pre_upgrade_update.yml
       ansible.builtin.include_role:
         name: infra.leapp.common
@@ -80,13 +89,11 @@
     - name: analysis-leapp | Restore original Satellite activation key
       ansible.builtin.include_role:
         name: infra.leapp.common
-        tasks_from: register-satellite.yml
+        tasks_from: register-rhsm.yml
       vars:
-        satellite_organization: "{{ leapp_satellite_organization }}"
-        satellite_activation_key: "{{ leapp_satellite_activation_key_post_analysis }}"
-      when:
-        - leapp_upgrade_type == 'satellite'
-        - leapp_satellite_activation_key_post_analysis != leapp_satellite_activation_key
+        __leapp_register_organization: "{{ leapp_satellite_organization }}"
+        __leapp_register_activation_key: "{{ leapp_satellite_activation_key_post_analysis }}"
+      when: __leapp_analysis_satellite_register_post_analysis | bool
 
     - name: analysis-leapp | Copy reports to the controller
       ansible.builtin.include_role:

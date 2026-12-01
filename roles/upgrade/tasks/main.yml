@@ -1,4 +1,9 @@
 ---
+- name: Check RHSM registration inputs
+  ansible.builtin.include_role:
+    name: infra.leapp.common
+    tasks_from: check_rhsm.yml
+
 - name: Ensure ansible_facts used by role
   ansible.builtin.include_role:
     name: infra.leapp.common

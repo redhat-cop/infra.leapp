@@ -129,13 +129,11 @@
 - name: leapp-post-upgrade | Register with post-upgrade Satellite activation key
   ansible.builtin.include_role:
     name: infra.leapp.common
-    tasks_from: register-satellite.yml
+    tasks_from: register-rhsm.yml
   vars:
-    satellite_organization: "{{ leapp_satellite_organization }}"
-    satellite_activation_key: "{{ leapp_satellite_activation_key_post_upgrade }}"
-  when:
-    - leapp_upgrade_type == 'satellite'
-    - leapp_satellite_activation_key_post_upgrade != leapp_satellite_activation_key
+    __leapp_register_organization: "{{ leapp_satellite_organization }}"
+    __leapp_register_activation_key: "{{ leapp_satellite_activation_key_post_upgrade }}"
+  when: __leapp_upgrade_satellite_register_post_upgrade | bool
 
 - name: leapp-post-upgrade | Include custom_local_repos for local_repos_post_upgrade
   vars:

@@ -12,6 +12,15 @@ leapp_upgrade_type: cdn
 
 leapp_preupg_opts: "{{ '--no-rhsm' if leapp_upgrade_type == 'rhui' or leapp_upgrade_type == 'custom' else '' }}"
 
+# Allow analysis to change the host's RHSM setup, such as registering it with
+# activation keys or installing subscription-manager.
+leapp_analysis_allow_rhsm_changes: false
+
+# Organization and activation key to register with Red Hat CDN when
+# leapp_upgrade_type is "cdn". Leave both empty to use the existing registration.
+leapp_cdn_organization: ""
+leapp_cdn_activation_key: ""
+
 # Satellite Organization and Activation Keys are required if using Satellite to change content views
 # unless the content view already in use has all required repositories.
 leapp_satellite_organization: ""
