@@ -3,7 +3,6 @@
 # Inputs:
 # - __leapp_register_organization - the organization to register with (skipped if empty)
 # - __leapp_register_activation_key - the activation key to use for registration (skipped if empty)
-# - leapp_system_roles_collection - REQUIRED - system roles collection that has rhc role (fedora.linux_system_roles or redhat.rhel_system_roles)
 ---
 - name: register-rhsm | Ensure ansible_facts used by role
   ansible.builtin.include_tasks: set_facts.yml
@@ -16,12 +15,12 @@
     # The rhc role does not install subscription-manager when reconnecting.
     - name: register-rhsm | Ensure subscription-manager is installed
       ansible.builtin.package:
-        name: subscription-manager
+        name: "{{ __leapp_rhsm_client_package }}"
         state: present
 
     - name: register-rhsm | Register with activation key
       ansible.builtin.include_role:
-        name: "{{ leapp_system_roles_collection }}.rhc"
+        name: "{{ __leapp_rhsm_role }}"
       vars:
         rhc_state: reconnect
         rhc_organization: "{{ __leapp_register_organization }}"

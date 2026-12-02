@@ -1,5 +1,9 @@
 ---
 # defaults file for upgrade
+
+# Role that runs the leapp command (test seam: point it at a mock role).
+__leapp_execution_role: infra.leapp.common
+
 leapp_upgrade_type: cdn
 # leapp_upgrade_type: satellite
 # leapp_upgrade_type: rhui

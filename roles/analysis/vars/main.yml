@@ -6,9 +6,6 @@ __leapp_analysis_required_facts:
 __leapp_analysis_required_facts_subsets: "{{ ['!all', '!min'] +
   __leapp_analysis_required_facts }}"
 
-# Role that runs the leapp command (used for mocking leapp execution).
-__leapp_execution_role: infra.leapp.common
-
 # RHSM organization and activation keys for the selected upgrade type. Only
 # "cdn" and "satellite" register with RHSM.
 __leapp_rhsm_organization: >-
