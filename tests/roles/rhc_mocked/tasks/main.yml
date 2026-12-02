@@ -1,0 +1,21 @@
+---
+# Mock for the rhc system role, reached through the __leapp_rhsm_role seam.
+# Records each registration request in __test_rhc_calls instead of
+# registering the host, and fails when __test_rhc_fail is set.
+- name: Record the registration request
+  ansible.builtin.set_fact:
+    __test_rhc_calls: "{{ __test_rhc_calls | default([]) + [__test_rhc_call] }}"
+  vars:
+    __test_rhc_call:
+      state: "{{ rhc_state }}"
+      organization: "{{ rhc_organization }}"
+      activation_keys: "{{ rhc_auth['activation_keys']['keys'] }}"
+      server: "{{ rhc_server | default({}) }}"
+      baseurl: "{{ rhc_baseurl | default('') }}"
+      repo_ca_cert_src: "{{ rhc_repo_ca_cert_src | default('') }}"
+
+- name: Fail the registration
+  ansible.builtin.fail:
+    msg: Mocked rhc registration failure.
+  when: __test_rhc_fail | default(false) | bool
+...
