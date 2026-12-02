@@ -4,6 +4,8 @@
 # - __leapp_execution_opts - REQUIRED - leapp options from the calling role
 # - __leapp_log_file - REQUIRED - set in the calling role's vars; the leapp
 #   output is appended to it
+# - __leapp_execution_command - OPTIONAL - test seam, the command run as
+#   leapp, defaults to leapp
 # Outputs:
 # - __leapp_execution_result - result of the leapp command
 ---
@@ -15,7 +17,7 @@
     set -o pipefail;
     export PATH={{ leapp_os_path }};
     ulimit -n 16384;
-    leapp {{ __leapp_execution_subcommand }} --report-schema=1.2.0
+    {{ __leapp_execution_command }} {{ __leapp_execution_subcommand }} --report-schema=1.2.0
     {{ __leapp_execution_opts }}
     {{ __leapp_enable_repos_args }}
     2>&1 | tee -a {{ __leapp_log_file }}

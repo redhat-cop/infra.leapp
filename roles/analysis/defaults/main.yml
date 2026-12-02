@@ -1,5 +1,9 @@
 ---
 # defaults file for analysis
+
+# Role that runs the leapp command (test seam: point it at a mock role).
+__leapp_execution_role: infra.leapp.common
+
 # If defined, leapp_answerfile will be used as the contents of /var/log/leapp/answerfile.
 # leapp_answerfile: |
 #   [remove_pam_pkcs11_module_check]

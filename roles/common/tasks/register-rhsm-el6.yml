@@ -14,7 +14,7 @@
   block:
     - name: register-rhsm-el6 | Ensure subscription-manager is installed
       ansible.builtin.package:
-        name: subscription-manager
+        name: "{{ __leapp_rhsm_client_package }}"
         state: present
 
     # Note: RHEL 6 does not support the rhc role - using subscription-manager directly.
