@@ -150,6 +150,10 @@ leapp_copy_reports: true
 # A remediate.yml playbook is created that uses these host variables
 leapp_create_remediation_hostvars: true
 
+# Write consolidated-analysis.json and consolidated-analysis.html with the findings of all
+# analyzed hosts next to the per-host reports. Requires leapp_copy_reports.
+leapp_consolidate_reports: true
+
 # Set which Ansible Collection to use for System Roles.
 # For community/upstream, use 'fedora.linux_system_roles'.
 # For the RHEL, AAP, use 'redhat.rhel_system_roles'

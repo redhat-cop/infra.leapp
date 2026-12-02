@@ -13,12 +13,16 @@
       begin infra.leapp:analysis ansible_version={{ ansible_version.full }}
       {{ ansible_facts['distribution'] }}-{{ ansible_facts['distribution_version'] }}
 
-# If we store timestamp variable in vars, it  is processed dynamically at
-# runtime, hence timestamp changes on each variable invocation. We want the
-# timestamp to be stable so that logs are stored in the same directory.
+# Store the timestamp once on localhost, so that every host of the playbook
+# run, including later serial batches and hosts under strategy free, stores its
+# reports in the same directory. __leapp_timestamp reads it back in vars/main.yml.
+# No run_once: a host dependent "when" on the role would skip it for all hosts.
 - name: Lock timestamped variables
   ansible.builtin.set_fact:
-    __leapp_timestamp: "{{ now(fmt='%Y-%m-%d_%H-%M-%S', utc=true) }}"
+    __leapp_analysis_timestamp: "{{ now(fmt='%Y-%m-%d_%H-%M-%S', utc=true) }}"
+  delegate_to: localhost
+  delegate_facts: true
+  when: hostvars['localhost']['__leapp_analysis_timestamp'] is not defined
 
 - name: Initialize lock, logging, and common vars
   ansible.builtin.include_role:
@@ -49,6 +53,13 @@
     quiet: true
   changed_when: true
   notify: Preupgrade analysis report is done
+
+# Gate here: a host dependent "when" on a run_once task can skip it for the whole play.
+- name: Consolidate leapp reports from all hosts
+  ansible.builtin.include_tasks: consolidate_reports.yml
+  when:
+    - leapp_copy_reports | bool
+    - leapp_consolidate_reports | bool
 
 - name: Record role success fingerprint
   infra.leapp.sr_fingerprint:
