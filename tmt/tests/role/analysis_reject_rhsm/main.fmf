@@ -1,0 +1,9 @@
+summary: Test the analysis role rejects invalid RHSM registration inputs
+duration: 1h
+tag:
+  - role_test
+  - analysis
+environment:
+  TEST_NAME: "Role test: analysis reject-rhsm"
+  PLAYBOOK: "roles/analysis/tests/tests_reject_rhsm.yml"
+  LOGFILE_PREFIX: "role-analysis_reject_rhsm"

@@ -1,0 +1,9 @@
+summary: Test the upgrade role rejects invalid RHSM registration inputs
+duration: 1h
+tag:
+  - role_test
+  - upgrade
+environment:
+  TEST_NAME: "Role test: upgrade reject-rhsm"
+  PLAYBOOK: "roles/upgrade/tests/tests_reject_rhsm.yml"
+  LOGFILE_PREFIX: "role-upgrade_reject_rhsm"
