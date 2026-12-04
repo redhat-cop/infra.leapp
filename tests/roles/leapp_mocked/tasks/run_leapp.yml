@@ -1,0 +1,31 @@
+---
+# Mock for the leapp execution task, reached through the __leapp_execution_role
+# seam. Records the invocation instead of running leapp, writes the report
+# files the rest of the role expects, and sets a successful execution result.
+- name: run_leapp | Record the leapp invocation
+  ansible.builtin.set_fact:
+    __test_leapp_calls: "{{ __test_leapp_calls | default([]) + [__test_leapp_call] }}"
+  vars:
+    __test_leapp_call:
+      subcommand: "{{ __leapp_execution_subcommand }}"
+      opts: "{{ __leapp_execution_opts }}"
+
+- name: run_leapp | Write the mocked report files
+  ansible.builtin.copy:
+    dest: "{{ __leapp_reports_dir | default('/var/log/leapp') }}/{{ item.basename }}"
+    content: "{{ item.content }}"
+    mode: "0644"
+  loop:
+    - basename: leapp-report.txt
+      content: |
+        Mocked leapp {{ __leapp_execution_subcommand }} report.
+        No inhibitors were found.
+    - basename: leapp-report.json
+      content: '{"entries": []}'
+
+- name: run_leapp | Record a successful execution result
+  ansible.builtin.set_fact:
+    __leapp_execution_result:
+      rc: 0
+      stdout: A report has been generated at /var/log/leapp/leapp-report.json
+...
