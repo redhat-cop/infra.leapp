@@ -19,7 +19,7 @@
 
     - name: analysis-leapp | Ensure leapp log directory exists
       ansible.builtin.file:
-        path: /var/log/leapp
+        path: "{{ __leapp_reports_dir }}"
         state: directory
         owner: root
         group: root
@@ -28,7 +28,7 @@
     - name: analysis-leapp | Populate leapp_answers file
       ansible.builtin.copy:
         content: "{{ leapp_answerfile }}"
-        dest: /var/log/leapp/answerfile
+        dest: "{{ __leapp_reports_dir }}/answerfile"
         owner: root
         group: root
         mode: "0644"

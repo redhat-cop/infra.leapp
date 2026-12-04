@@ -4,6 +4,11 @@
 # Role that runs the leapp command (test seam: point it at a mock role).
 __leapp_execution_role: infra.leapp.common
 
+# Packages installed before leapp runs (test seam: set it to an empty list
+# to run the role without installing leapp).
+__leapp_packages:
+  - leapp-upgrade
+
 leapp_upgrade_type: cdn
 # leapp_upgrade_type: satellite
 # leapp_upgrade_type: rhui
