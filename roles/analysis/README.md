@@ -26,6 +26,12 @@ The role also generates a `remediate.yml` playbook that you can use to run remed
 | leapp_reboot_timeout      | Int    | 7200          | Integer for maximum seconds to wait for reboot to complete. |
 | leapp_post_reboot_delay   | Int    | 120           | Integer to pass to the reboot post_reboot_delay option. |
 
+## Converting your distribution to RHEL
+
+The Leapp allows conversion of other distributions to RHEL during the upgrade. The recognized distributions for conversion are CentOS Stream, AlmaLinux, Rocky Linux, and Oracle Linux, from an EL8 or newer source. In order to run analysis with the conversion enabled, set the `leapp_target_os` variable to `rhel`.
+
+While there is currently no official support for the conversion process in Leapp, there is a [Knowledgebase article](https://access.redhat.com/kb/7141841) for the Leapp utility that can help with the upgrade and conversion journey.
+
 ## RHSM registration
 
 For the "cdn" and "satellite" upgrade types, Leapp uses Red Hat Subscription Management (RHSM), and the host is expected to be registered already. Optionally, the role can register it with an organization and activation key:
@@ -74,6 +80,8 @@ See comments in defaults/main.yml for additional details.
 |---------------------------------------------|-------------------|-----------------------------|-------------|
 | leapp_answerfile                            | Multi-line String | ""                          | If defined, this is written to `/var/log/leapp/answerfile` before generating the pre-upgrade report. |
 | leapp_preupg_opts                           | String            | ""                          | Optional string to define command line options to be passed to the `leapp` command when running the pre-upgrade. |
+| leapp_target_os                             | String            | ""                          | Leapp `--target-os` id of the upgrade and conversion target (e.g. rhel). Empty means the source distro. |
+| leapp_target_version                        | String            | ""                          | Leapp `--target` version, e.g. `"10.3"`. |
 | leapp_high_sev_as_inhibitors                | Boolean           | false                       | Treat all high severity findings as inhibitors. |
 | leapp_known_inhibitors                      | List              | []                          | List of keys of known inhibitors ignored when setting upgrade_inhibited and leapp_inhibitors. |
 | leapp_env_vars                              | Dict              | {}                          | Environment variables to use when running `leapp` command. See defaults/main.yml for example. |

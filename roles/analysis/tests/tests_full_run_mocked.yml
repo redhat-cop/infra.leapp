@@ -16,6 +16,7 @@
     leapp_analysis_allow_rhsm_changes: true
     leapp_pre_upgrade_update: false
     leapp_preupg_opts: "--debug"
+    __leapp_source_distribution: RedHat
     __leapp_packages: []
     __leapp_rhsm_role: "{{ playbook_dir }}/../../../tests/roles/rhc_mocked"
     __leapp_rhsm_client_package: bash

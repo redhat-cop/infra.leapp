@@ -20,7 +20,16 @@
     {{ __leapp_execution_command }} {{ __leapp_execution_subcommand }} --report-schema=1.2.0
     {{ __leapp_execution_opts }}
     {{ __leapp_enable_repos_args }}
+    {{ __leapp_target_os_arg }} {{ __leapp_target_version_arg }}
     2>&1 | tee -a {{ __leapp_log_file }}
+  vars:
+    # Leapp CLI flags for the target os and version. Each is empty when the
+    # variable is not set. The validate_target_vars.yml checks the values
+    # before any run.
+    __leapp_target_os_arg: "{{ ('--target-os ' ~ leapp_target_os)
+      if leapp_target_os | d('') | string | length > 0 else '' }}"
+    __leapp_target_version_arg: "{{ ('--target ' ~ (leapp_target_version | d('') | string))
+      if leapp_target_version | d('') | string | length > 0 else '' }}"
   environment: "{{ leapp_env_vars }}"
   args:
     executable: /bin/bash

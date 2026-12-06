@@ -17,6 +17,11 @@
       activation keys only to the upgrade role.
     quiet: true
 
+- name: Validate the leapp target os and version variables
+  ansible.builtin.include_role:
+    name: infra.leapp.common
+    tasks_from: validate_target_vars.yml
+
 - name: Ensure ansible_facts used by role
   ansible.builtin.include_role:
     name: infra.leapp.common

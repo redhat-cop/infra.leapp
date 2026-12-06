@@ -76,6 +76,14 @@ __leapp_preupg_return_codes:
 __leapp_enable_repos_args: "{{ ('--enablerepo ' + leapp_repos_enabled | default([], true) | join(' --enablerepo '))
   if leapp_repos_enabled | length > 0 else '' }}"
 
+# Maps ansible_facts['distribution'] to the leapp --target-os id.
+__leapp_distribution_to_target_os:
+  RedHat: rhel
+  CentOS: centos
+  AlmaLinux: almalinux
+  Rocky: rocky
+  OracleLinux: ol
+
 leapp_result_filename: "{{ '/root/preupgrade/result.txt' if ansible_facts['distribution_major_version'] == '6'
   else __leapp_reports_dir ~ '/leapp-report.txt' }}"
 
