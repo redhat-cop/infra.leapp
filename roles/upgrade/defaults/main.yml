@@ -16,6 +16,13 @@ leapp_upgrade_type: cdn
 
 leapp_upgrade_opts: "{{ '--no-rhsm' if leapp_upgrade_type == 'rhui' or leapp_upgrade_type == 'custom' else '' }}"
 
+# Leapp target os and version, passed to leapp as --target-os/--target. Use
+# these variables instead of putting the flags into leapp_upgrade_opts.
+# Empty means the leapp defaults: the source distro and its default target
+# version.
+leapp_target_os: ""
+leapp_target_version: ""
+
 leapp_repos_enabled: []
 # leapp_repos_enabled:
 #   - satellite-client-6-for-rhel-{{ ansible_facts['distribution_major_version'] | int + 1 }}-x86_64-rpms

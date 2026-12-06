@@ -1,0 +1,46 @@
+# Validate the leapp target os and version variables before the role changes
+# the host. Only what the collection must refuse itself is checked: inputs
+# the underlying tooling would reject in a way that makes no sense to the
+# user, and combinations that would change the host before failing. Leapp
+# validates everything else, including the target version content, and
+# reports it.
+# Inputs:
+# - leapp_target_os - OPTIONAL - leapp --target-os id, "" for the source distro
+# - leapp_target_version - OPTIONAL - leapp --target version, "" for the leapp default
+# - __leapp_source_major_version - OPTIONAL - test seam, defaults to
+#   ansible_facts['distribution_major_version']
+# - __leapp_source_distribution - OPTIONAL - test seam, defaults to
+#   ansible_facts['distribution']
+---
+- name: validate_target_vars | Ensure ansible_facts used by role
+  ansible.builtin.include_tasks: set_facts.yml
+
+- name: validate_target_vars | Refuse a target os before EL8
+  ansible.builtin.assert:
+    that: (__leapp_source_major_version | d(ansible_facts['distribution_major_version'])) | int >= 8
+    fail_msg: >-
+      The leapp_target_os is not supported before source major version 8.
+    quiet: true
+  when: leapp_target_os | d('') | string | length > 0
+
+- name: validate_target_vars | Require the target version to be a string
+  ansible.builtin.assert:
+    that: leapp_target_version is string
+    fail_msg: >-
+      The leapp_target_version must be a string (e.g. "9.10").
+    quiet: true
+  when: leapp_target_version | d('') | string | length > 0
+
+- name: validate_target_vars | Require a RHEL target for the cdn and satellite types
+  ansible.builtin.assert:
+    that: (leapp_target_os | d('') | string | length > 0) | ternary(leapp_target_os,
+      __leapp_distribution_to_target_os[__leapp_source_distribution | d(ansible_facts['distribution'])]
+      | d('', true)) == 'rhel'
+    fail_msg: >-
+      The {{ leapp_upgrade_type | d('cdn') }} upgrade type needs a RHEL
+      target: Leapp disables RHSM for non-RHEL targets, so the role would
+      register the host and then fail. Set leapp_target_os rhel to convert,
+      or use leapp_upgrade_type custom for a same-distro upgrade.
+    quiet: true
+  when: leapp_upgrade_type | d('cdn') in ['cdn', 'satellite']
+...
