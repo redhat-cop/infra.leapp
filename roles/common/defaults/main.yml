@@ -15,4 +15,12 @@ __leapp_rhsm_client_package: subscription-manager
 # define their own, which win over this fallback; it only applies when
 # common tasks run without them.
 __leapp_reports_dir: /var/log/leapp
+
+# Red Hat public repositories used to install leapp and subscription-manager
+# on non-RHEL sources (setup-rhel-public-repos.yml). Override to use a
+# mirror.
+__leapp_public_cdn_repo_url: https://cdn-public.redhat.com/content/public/repofiles
+__leapp_public_cdn_repo_dir: /etc/yum.repos.d
+__leapp_public_cdn_repo_gpgkey_url: https://security.access.redhat.com/data/fd431d51.txt
+__leapp_public_cdn_repo_gpgkey_dir: /etc/pki/rpm-gpg
 ...

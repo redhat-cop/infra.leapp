@@ -1,4 +1,7 @@
-# This task requires the __leapp_pre_upgrade_update variable to be set
+# This task requires the __leapp_pre_upgrade_update variable to be set.
+# The leapp packages are only installed or updated when a repository
+# provides them: when they are already installed and no repository does,
+# they are left alone.
 ---
 - name: pre_upgrade_update | Ensure ansible_facts used by role
   ansible.builtin.include_tasks: set_facts.yml
@@ -11,6 +14,21 @@
     tasks_from: custom_local_repos
   when: leapp_upgrade_type == "custom"
 
+- name: pre_upgrade_update | Check whether a repository provides the leapp packages
+  ansible.builtin.package:
+    name: "{{ __leapp_packages }}"
+    enablerepo: >-
+      {{ __leapp_repos_el7
+      if ansible_facts["distribution_major_version"] | int == 7
+      else omit }}
+    state: latest # noqa package-latest
+  check_mode: true
+  # A failed probe is an expected outcome on hosts whose leapp comes from
+  # elsewhere; ignore_errors keeps the failure readable for the skip
+  # condition on the install below.
+  ignore_errors: true
+  register: __leapp_pkg_leapp_upgrade_available_probe
+
 - name: pre_upgrade_update | Install leapp packages
   ansible.builtin.package:
     name: "{{ __leapp_packages }}"
@@ -19,6 +37,10 @@
       if ansible_facts["distribution_major_version"] | int == 7
       else omit }}
     state: latest # noqa package-latest
+  vars:
+    __leapp_pkg_leapp_upgrade_installed: "{{ ansible_facts['packages'] | d({}) | select('search', '^leapp-upgrade') | list | length > 0 }}"
+    __leapp_pkg_leapp_upgrade_available: "{{ __leapp_pkg_leapp_upgrade_available_probe is not failed }}"
+  when: not __leapp_pkg_leapp_upgrade_installed or __leapp_pkg_leapp_upgrade_available
 
 - name: pre_upgrade_update | Update all packages to latest version
   when: __leapp_pre_upgrade_update | bool

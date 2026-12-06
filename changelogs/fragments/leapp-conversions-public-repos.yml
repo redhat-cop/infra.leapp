@@ -1,0 +1,9 @@
+---
+minor_changes:
+  - >-
+    analysis, upgrade - install leapp and ``subscription-manager`` from
+    Red Hat's public repositories when converting CentOS Stream,
+    AlmaLinux, Rocky Linux or Oracle Linux to RHEL, if the packages are
+    not installed and no other repository provides them. During analysis
+    the ``subscription-manager`` repository is only set up with
+    ``leapp_analysis_allow_rhsm_changes: true``.

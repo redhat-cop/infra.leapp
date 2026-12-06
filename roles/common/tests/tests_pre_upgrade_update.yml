@@ -1,0 +1,54 @@
+---
+# Tests roles/common/tasks/pre_upgrade_update.yml.
+- name: Test pre_upgrade_update
+  hosts: all
+  gather_facts: false
+  vars:
+    leapp_upgrade_type: cdn
+    __leapp_pre_upgrade_update: false
+    __leapp_packages:
+      - leapp-upgrade
+  tasks:
+    - name: Test | Scenario 1 - installed leapp packages without a source are left alone
+      block:
+        - name: Test | Scenario 1 | Pretend leapp is installed
+          ansible.builtin.set_fact:
+            ansible_facts:
+              distribution_major_version: "9"
+              packages:
+                leapp-upgrade-el9toel10:
+                  - name: leapp-upgrade-el9toel10
+
+        - name: Test | Scenario 1 | Run pre_upgrade_update
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: pre_upgrade_update.yml
+
+        - name: Test | Scenario 1 | Assert the packages were left alone
+          ansible.builtin.assert:
+            that:
+              - "'leapp-upgrade-el9toel10' in ansible_facts['packages']"
+
+    - name: Test | Scenario 2 - missing leapp packages without a source fail the install
+      block:
+        - name: Test | Scenario 2 | Pretend leapp is not installed
+          ansible.builtin.set_fact:
+            ansible_facts:
+              distribution_major_version: "9"
+              packages: {}
+
+        - name: Test | Scenario 2 | Run pre_upgrade_update
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: pre_upgrade_update.yml
+
+        - name: Test | Scenario 2 | Fail if the install unexpectedly passed
+          ansible.builtin.fail:
+            msg: Expected the leapp package install to fail without a source.
+      rescue:
+        - name: Test | Scenario 2 | Assert the install failed loudly
+          ansible.builtin.assert:
+            that:
+              - "'Install leapp packages' in ansible_failed_task.name"
+              - "'leapp-upgrade' in ansible_failed_result.msg"
+...

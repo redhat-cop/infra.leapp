@@ -1,0 +1,89 @@
+# Set up the Red Hat public repositories needed to run leapp and register with
+# RHSM during a conversion to RHEL: the leapp repository provides the leapp
+# packages, the client tools repository provides subscription-manager. Also
+# downloads the Red Hat GPG key the repositories check packages against. Each
+# repository file is only installed when the package it provides is neither
+# installed nor available from another repository, nothing user-managed is
+# replaced. They are only set up when converting to RHEL from a non-RHEL source
+# on EL8 or newer; RHEL sources and same-distro upgrades of clones are left to
+# their own repositories.
+# Inputs, defined in the common role defaults and overridable to use a
+# mirror:
+# - __leapp_public_cdn_repo_url - base URL of the repository files
+# - __leapp_public_cdn_repo_dir - directory for the repository files
+# - __leapp_public_cdn_repo_gpgkey_url - URL of the Red Hat GPG key
+# - __leapp_public_cdn_repo_gpgkey_dir - directory for the GPG key
+# Inputs from the calling roles:
+# - __leapp_packages - the leapp packages to install
+# - __leapp_rhsm_client_package - the subscription-manager package, from
+#   the common role defaults
+# - __leapp_client_tools_allowed - whether the client tools repository may
+#   be set up; the analysis role passes its leapp_analysis_allow_rhsm_changes,
+#   the upgrade role always allows it. Defaults to true when not passed.
+# Test seams:
+# - __leapp_source_distribution - OPTIONAL - defaults to
+#   ansible_facts['distribution']
+# - __leapp_source_major_version - OPTIONAL - defaults to
+#   ansible_facts['distribution_major_version']
+---
+- name: setup-rhel-public-repos | Ensure ansible_facts used by role
+  ansible.builtin.include_tasks: set_facts.yml
+
+- name: setup-rhel-public-repos | Set up the Red Hat public repositories
+  when:
+    - __leapp_source_distribution | d(ansible_facts['distribution']) != 'RedHat'
+    - __leapp_source_major_version | d(ansible_facts['distribution_major_version']) | int >= 8
+    - leapp_target_os | d('') == 'rhel'
+  vars:
+    __leapp_pkg_leapp_upgrade_installed: "{{ ansible_facts['packages'] | d({}) | select('search', '^leapp-upgrade') | list | length > 0 }}"
+    __leapp_pkg_subman_installed: "{{ 'subscription-manager' in ansible_facts['packages'] | d({}) }}"
+    __leapp_pkg_leapp_upgrade_available: "{{ __leapp_pkg_leapp_upgrade_available_probe is not failed }}"
+    __leapp_pkg_subman_available: "{{ __leapp_pkg_subman_available_probe is not failed }}"
+    __leapp_require_leapp_repo: "{{ not __leapp_pkg_leapp_upgrade_installed and not __leapp_pkg_leapp_upgrade_available }}"
+    __leapp_require_client_tools_repo: "{{ not __leapp_pkg_subman_installed and not __leapp_pkg_subman_available
+      and __leapp_client_tools_allowed | d(true) | bool }}"
+  block:
+    - name: setup-rhel-public-repos | Gather the installed packages
+      ansible.builtin.package_facts:
+      when: ansible_facts['packages'] is not defined
+
+    - name: setup-rhel-public-repos | Check whether a repository provides the leapp packages
+      ansible.builtin.package:
+        name: "{{ __leapp_packages }}"
+        state: latest # noqa package-latest
+      check_mode: true
+      # A failed probe is an expected outcome when no repository provides the packages
+      ignore_errors: true
+      register: __leapp_pkg_leapp_upgrade_available_probe
+
+    - name: setup-rhel-public-repos | Check whether a repository provides subscription-manager
+      ansible.builtin.package:
+        name: "{{ __leapp_rhsm_client_package }}"
+        state: latest # noqa package-latest
+      check_mode: true
+      ignore_errors: true
+      register: __leapp_pkg_subman_available_probe
+
+    - name: setup-rhel-public-repos | Download the Red Hat GPG key
+      ansible.builtin.get_url:
+        url: "{{ __leapp_public_cdn_repo_gpgkey_url }}"
+        dest: "{{ __leapp_public_cdn_repo_gpgkey_dir }}/RPM-GPG-KEY-redhat-release"
+        mode: "0644"
+      when: __leapp_require_leapp_repo | bool or __leapp_require_client_tools_repo | bool
+
+    - name: setup-rhel-public-repos | Install the leapp and client tools repository files
+      ansible.builtin.get_url:
+        url: "{{ __leapp_public_cdn_repo_url }}/{{ __leapp_repo_file }}"
+        dest: "{{ __leapp_public_cdn_repo_dir }}/{{ __leapp_repo_file }}"
+        mode: "0644"
+      loop:
+        - repo_name: leapp-for-rhel
+          needed: "{{ __leapp_require_leapp_repo }}"
+        - repo_name: client-tools-for-rhel
+          needed: "{{ __leapp_require_client_tools_repo }}"
+      when: item.needed | bool
+      register: __leapp_repo_files
+      vars:
+        __leapp_repo_file: "{{ item.repo_name }}-{{ __leapp_source_major_version
+          | d(ansible_facts['distribution_major_version']) }}.repo"
+...
