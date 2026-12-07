@@ -7,10 +7,8 @@ __leapp_analysis_required_facts_subsets: "{{ ['!all', '!min'] +
   __leapp_analysis_required_facts }}"
 
 __leapp_logs_name: ansible_leapp_analysis
-# Read at use time, not copied with set_fact: hosts that set the timestamp
-# concurrently under strategy free all end up with the last written value.
-__leapp_timestamp: "{{ hostvars['localhost']['__leapp_analysis_timestamp'] }}"
-__leapp_reports_controller_dir: "{{ leapp_workdir_controller }}/{{ __leapp_logs_name }}_logs_{{ __leapp_timestamp }}"
+__leapp_reports_controller_dir: "{{ leapp_workdir_controller }}/{{ __leapp_logs_name }}_logs_{{
+  hostvars['localhost']['__leapp_analysis_timestamp'] }}"
 __leapp_reports_dir: /var/log/leapp
 __leapp_log_file_basename: "{{ __leapp_logs_name }}.log"
 __leapp_log_file: "{{ __leapp_reports_dir }}/{{ __leapp_log_file_basename }}"
