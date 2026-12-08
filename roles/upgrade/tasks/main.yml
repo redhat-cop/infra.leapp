@@ -20,6 +20,17 @@
   ansible.builtin.set_fact:
     __leapp_timestamp: "{{ now(fmt='%Y-%m-%d_%H-%M-%S', utc=true) }}"
 
+# Store the report directory timestamp once on localhost, so that every host of
+# the playbook run, including later serial batches and hosts under strategy
+# free, stores its reports in the same directory.
+# No run_once: a host dependent "when" on the role would skip it for all hosts.
+- name: Lock the report directory timestamp
+  ansible.builtin.set_fact:
+    __leapp_upgrade_timestamp: "{{ now(fmt='%Y-%m-%d_%H-%M-%S', utc=true) }}"
+  delegate_to: localhost
+  delegate_facts: true
+  when: hostvars['localhost']['__leapp_upgrade_timestamp'] is not defined
+
 - name: Initialize lock, logging, and common vars
   ansible.builtin.include_role:
     name: infra.leapp.common

@@ -1,0 +1,27 @@
+{
+  "leapp_run_id": "00000000-0000-0000-0000-0000000epsilon",
+  "entries": [
+    {
+      "title": "Use of CIFS detected. Upgrade can't proceed",
+      "hostname": "epsilon.example.com",
+      "severity": "high",
+      "key": "d0e1aa3f7c4fc4450bdcb9a27f47ff464d6af24a",
+      "summary": "CIFS is mounted and cannot be used during the upgrade.",
+      "groups": [
+        "inhibitor",
+        "filesystem"
+      ]
+    },
+    {
+      "title": "Possible problems with remote login using root account",
+      "hostname": "epsilon.example.com",
+      "severity": "high",
+      "key": "b6d2a1c0e9f84a7d8c3b2a1f0e9d8c7b6a5f4e3d",
+      "summary": "Remote login as root may stop working after the upgrade.",
+      "groups": [
+        "authentication",
+        "ssh"
+      ]
+    }
+  ]
+}

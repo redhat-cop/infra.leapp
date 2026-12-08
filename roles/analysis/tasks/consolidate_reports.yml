@@ -1,0 +1,35 @@
+---
+# Merge the fetched per-host leapp reports into one JSON report.
+#
+# Required variables:
+# __leapp_reports_controller_dir
+# __leapp_consolidated_json_basename
+
+- name: consolidate_reports | Consolidate the fetched leapp reports
+  infra.leapp.leapp_consolidated_report:
+    src: "{{ __leapp_reports_controller_dir }}"
+    dest: "{{ __leapp_reports_controller_dir }}/{{ __leapp_consolidated_json_basename }}"
+    expected_hosts: "{{ ansible_play_hosts_all }}"
+    known_inhibitors: "{{ leapp_known_inhibitors | default([], true) }}"
+    high_sev_as_inhibitors: "{{ leapp_high_sev_as_inhibitors | default(false, true) | bool }}"
+    remediation_key_map: "{{ __leapp_inhibitors_key_map }}"
+    remediation_title_map: "{{ __leapp_inhibitors_title_map }}"
+  delegate_to: localhost
+  # Do not run as root on the controller node
+  become: false
+  run_once: true
+  register: __leapp_consolidated_report
+  # A failure is shown and counted as ignored, but does not fail the analysis
+  ignore_errors: true
+
+- name: consolidate_reports | Display consolidated report location
+  ansible.builtin.debug:
+    msg: |
+      Consolidated leapp analysis report: {{ __leapp_consolidated_report.dest }}
+      Hosts per status: {% for status, count in __leapp_consolidated_report.status_counts.items() if count %}{{ status }}={{ count }} {% endfor %}
+  run_once: true
+  when:
+    - __leapp_consolidated_report is not failed
+    - __leapp_consolidated_report.dest | default(none, true) is not none
+
+...
