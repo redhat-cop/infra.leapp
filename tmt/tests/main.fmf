@@ -6,7 +6,3 @@ require:
   - type: library
     url: https://github.com/linux-system-roles/tft-tests
     name: /library/upstream_library
-
-adjust:
-  - when: initiator == rhel-ci, downstream
-    test: '/usr/share/ansible/collections/ansible_collections/redhat/leapp/tmt/tests/run_test.sh'
