@@ -9,6 +9,9 @@
 # No managed nodes are needed: virtual hosts using the local connection are
 # registered via add_host.
 #
+# Failures in the scenarios are left to the assertions (ignore_errors), so that
+# the working directory is always removed.
+#
 # Run with: ansible-playbook tests/tests_report_timestamp.yml
 - name: Prepare the lock tasks of both roles and register the test hosts
   hosts: localhost
@@ -16,7 +19,7 @@
   gather_facts: false
   vars:
     __leapp_test_roles: [analysis, upgrade]
-    __leapp_test_scenarios: [free, serial, skipped, repeat]
+    __leapp_test_scenarios: [free, serial, skipped, repeat, failed]
     __leapp_test_lock_names:
       - Lock timestamped variables
       - Lock the report directory timestamp
@@ -37,69 +40,80 @@
       ansible.builtin.set_fact:
         __leapp_test_tmp: "{{ __leapp_test_tmpdir.path }}"
 
-    - name: Create the directory for the recorded values
-      ansible.builtin.file:
-        path: "{{ __leapp_test_tmp }}/observed"
-        state: directory
-        mode: "0755"
+    - name: Prepare the files used by the scenarios
+      block:
+        - name: Create the directory for the recorded values
+          ansible.builtin.file:
+            path: "{{ __leapp_test_tmp }}/observed"
+            state: directory
+            mode: "0755"
 
-    - name: Assert the roles contain the lock tasks and the role vars use the shared fact
-      ansible.builtin.assert:
-        that:
-          - __leapp_test_lock_tasks | length == __leapp_test_lock_names | length
-          - __leapp_test_fact in (__leapp_test_lock_tasks | to_json)
-          - __leapp_test_fact in __leapp_test_role_vars
-        fail_msg: >-
-          {{ item.1 }}: expected the tasks {{ __leapp_test_lock_names }} that set {{ __leapp_test_fact }},
-          and vars/main.yml using it
-      loop: "{{ __leapp_test_scenarios[:1] | product(__leapp_test_roles) | list }}"
+        - name: Assert the roles contain the lock tasks and the role vars use the shared fact
+          ansible.builtin.assert:
+            that:
+              - __leapp_test_lock_tasks | length == __leapp_test_lock_names | length
+              - __leapp_test_fact in (__leapp_test_lock_tasks | to_json)
+              - __leapp_test_fact in __leapp_test_role_vars
+            fail_msg: >-
+              {{ item.1 }}: expected the tasks {{ __leapp_test_lock_names }} that set {{ __leapp_test_fact }},
+              and vars/main.yml using it
+          loop: "{{ __leapp_test_scenarios[:1] | product(__leapp_test_roles) | list }}"
 
-    # The tasks are wrapped in a block, so that __leapp_test_enabled has the
-    # same effect as a "when" on the role.
-    - name: Write the lock tasks of each role, once per scenario
-      ansible.builtin.copy:
-        content: >-
-          {{ [{'when': '__leapp_test_enabled | default(true)', 'block': __leapp_test_lock_tasks}]
-          | to_nice_yaml | replace(__leapp_test_fact, __leapp_test_fact ~ '_' ~ item.0) }}
-        dest: "{{ __leapp_test_tmp }}/{{ item.0 }}_{{ item.1 }}_lock.yml"
-        mode: "0644"
-      loop: "{{ __leapp_test_scenarios | product(__leapp_test_roles) | list }}"
+        # The tasks are wrapped in a block, so that __leapp_test_enabled has the
+        # same effect as a "when" on the role.
+        - name: Write the lock tasks of each role, once per scenario
+          ansible.builtin.copy:
+            content: >-
+              {{ [{'when': '__leapp_test_enabled | default(true)', 'block': __leapp_test_lock_tasks}]
+              | to_nice_yaml | replace(__leapp_test_fact, __leapp_test_fact ~ '_' ~ item.0) }}
+            dest: "{{ __leapp_test_tmp }}/{{ item.0 }}_{{ item.1 }}_lock.yml"
+            mode: "0644"
+          loop: "{{ __leapp_test_scenarios | product(__leapp_test_roles) | list }}"
 
-    - name: Write the vars of each role, once per scenario
-      ansible.builtin.copy:
-        content: "{{ __leapp_test_role_vars | replace(__leapp_test_fact, __leapp_test_fact ~ '_' ~ item.0) }}"
-        dest: "{{ __leapp_test_tmp }}/{{ item.0 }}_{{ item.1 }}_vars.yml"
-        mode: "0644"
-      loop: "{{ __leapp_test_scenarios | product(__leapp_test_roles) | list }}"
+        - name: Write the vars of each role, once per scenario
+          ansible.builtin.copy:
+            content: "{{ __leapp_test_role_vars | replace(__leapp_test_fact, __leapp_test_fact ~ '_' ~ item.0) }}"
+            dest: "{{ __leapp_test_tmp }}/{{ item.0 }}_{{ item.1 }}_vars.yml"
+            mode: "0644"
+          loop: "{{ __leapp_test_scenarios | product(__leapp_test_roles) | list }}"
 
-    - name: Write the tasks that record what a host sees
-      ansible.builtin.copy:
-        content: |
-          {% raw %}
-          - name: Load the vars of the role
-            ansible.builtin.include_vars: "{{ __leapp_test_tmp }}/{{ __leapp_test_scenario }}_{{ __leapp_test_role }}_vars.yml"
+        - name: Write the tasks that record what a host sees
+          ansible.builtin.copy:
+            content: |
+              {% raw %}
+              - name: Load the vars of the role
+                ansible.builtin.include_vars: "{{ __leapp_test_tmp }}/{{ __leapp_test_scenario }}_{{ __leapp_test_role }}_vars.yml"
 
-          - name: Record the report directory and the timestamp of this run
-            ansible.builtin.copy:
-              content: "{{ __leapp_reports_controller_dir | basename }}|{{ __leapp_timestamp }}"
-              dest: >-
-                {{ __leapp_test_tmp }}/observed/{{ __leapp_test_scenario }}-{{ __leapp_test_role }}-{{
-                __leapp_test_run | default(1) }}-{{ inventory_hostname }}
-              mode: "0644"
-            delegate_to: localhost
-          {% endraw %}
-        dest: "{{ __leapp_test_tmp }}/record.yml"
-        mode: "0644"
+              - name: Record the report directory and the timestamp of this run
+                ansible.builtin.copy:
+                  content: "{{ __leapp_reports_controller_dir | basename }}|{{ __leapp_timestamp }}"
+                  dest: >-
+                    {{ __leapp_test_tmp }}/observed/{{ __leapp_test_scenario }}-{{ __leapp_test_role }}-{{
+                    __leapp_test_run | default(1) }}-{{ inventory_hostname }}
+                  mode: "0644"
+                delegate_to: localhost
+              {% endraw %}
+            dest: "{{ __leapp_test_tmp }}/record.yml"
+            mode: "0644"
 
-    - name: Register 8 virtual hosts, all backed by the local connection
-      ansible.builtin.add_host:
-        name: "leapp_test_{{ item }}"
-        groups: leapp_test_hosts
-        ansible_connection: local
-        ansible_python_interpreter: "{{ ansible_playbook_python }}"
-        leapp_workdir_controller: "{{ __leapp_test_tmp }}/controller"
-        __leapp_test_tmp: "{{ __leapp_test_tmp }}"
-      loop: "{{ range(1, 9) | list }}"
+        - name: Register 8 virtual hosts, all backed by the local connection
+          ansible.builtin.add_host:
+            name: "leapp_test_{{ item }}"
+            groups: leapp_test_hosts
+            ansible_connection: local
+            ansible_python_interpreter: "{{ ansible_playbook_python }}"
+            leapp_workdir_controller: "{{ __leapp_test_tmp }}/controller"
+            __leapp_test_tmp: "{{ __leapp_test_tmp }}"
+          loop: "{{ range(1, 9) | list }}"
+      rescue:
+        - name: Remove the test working directory
+          ansible.builtin.file:
+            path: "{{ __leapp_test_tmp }}"
+            state: absent
+
+        - name: Fail with the reason the preparation failed
+          ansible.builtin.fail:
+            msg: "{{ ansible_failed_task.name }}: {{ ansible_failed_result | to_json }}"
 
 # ----------------------------------------------------------------------------
 # Scenario free: hosts that reach the lock at the same time
@@ -107,6 +121,7 @@
 - name: Scenario free - hosts reaching the lock at the same time
   hosts: leapp_test_hosts
   gather_facts: false
+  ignore_errors: true
   strategy: free
   vars:
     __leapp_test_scenario: free
@@ -131,6 +146,7 @@
 - name: Scenario serial - later batches
   hosts: leapp_test_hosts
   gather_facts: false
+  ignore_errors: true
   serial: 2
   vars:
     __leapp_test_scenario: serial
@@ -156,6 +172,7 @@
 - name: Scenario skipped - the first host does not run the role
   hosts: leapp_test_hosts
   gather_facts: false
+  ignore_errors: true
   vars:
     __leapp_test_scenario: skipped
     __leapp_test_enabled: "{{ inventory_hostname != groups['leapp_test_hosts'][0] }}"
@@ -177,6 +194,7 @@
 - name: Scenario repeat - the role runs twice
   hosts: leapp_test_hosts
   gather_facts: false
+  ignore_errors: true
   vars:
     __leapp_test_scenario: repeat
   tasks:
@@ -205,6 +223,51 @@
         __leapp_test_role: "{{ item }}"
         __leapp_test_run: 2
       loop: "{{ ['analysis', 'upgrade'] }}"
+
+# ----------------------------------------------------------------------------
+# Scenario failed: the host that sets the timestamp fails afterwards
+# ----------------------------------------------------------------------------
+- name: Scenario failed - the first host fails after setting the timestamp
+  hosts: leapp_test_hosts
+  gather_facts: false
+  ignore_errors: true
+  vars:
+    __leapp_test_scenario: failed
+    __leapp_test_setter: "{{ inventory_hostname == groups['leapp_test_hosts'][0] }}"
+  tasks:
+    - name: Set the timestamps on the first host and fail before recording
+      when: __leapp_test_setter | bool
+      block:
+        - name: Lock the timestamps
+          ansible.builtin.include_tasks: "{{ __leapp_test_tmp }}/failed_{{ item }}_lock.yml"
+          loop: "{{ ['analysis', 'upgrade'] }}"
+
+        - name: Record the timestamps the first host set
+          ansible.builtin.include_tasks: "{{ __leapp_test_tmp }}/record.yml"
+          vars:
+            __leapp_test_role: "{{ item }}"
+            __leapp_test_run: setter
+          loop: "{{ ['analysis', 'upgrade'] }}"
+
+        - name: Pause so that a timestamp set later would differ
+          ansible.builtin.command: sleep 1.1
+          changed_when: false
+
+        - name: Fail the first host
+          ansible.builtin.fail:
+            msg: Expected failure of the first host
+
+    - name: Lock the timestamps on the other hosts
+      ansible.builtin.include_tasks: "{{ __leapp_test_tmp }}/failed_{{ item }}_lock.yml"
+      loop: "{{ ['analysis', 'upgrade'] }}"
+      when: not __leapp_test_setter | bool
+
+    - name: Record what the other hosts see
+      ansible.builtin.include_tasks: "{{ __leapp_test_tmp }}/record.yml"
+      vars:
+        __leapp_test_role: "{{ item }}"
+      loop: "{{ ['analysis', 'upgrade'] }}"
+      when: not __leapp_test_setter | bool
 
 # ----------------------------------------------------------------------------
 # Assertions
@@ -251,18 +314,35 @@
               serial: "{{ __leapp_test_hosts | length }}"
               skipped: "{{ __leapp_test_hosts | length - 1 }}"
               repeat: "{{ __leapp_test_hosts | length * 2 }}"
+              failed: "{{ __leapp_test_hosts | length - 1 }}"
             __leapp_test_values: >-
-              {{ __leapp_test_seen | dict2items | selectattr('key', 'match', '^' ~ item.0 ~ '-' ~ item.1 ~ '-')
+              {{ __leapp_test_seen | dict2items | selectattr('key', 'match', '^' ~ item.0 ~ '-' ~ item.1 ~ '-[0-9]-')
               | map(attribute='value') | list }}
             __leapp_test_dirs: "{{ __leapp_test_values | map('split', '|') | map('first') | unique | list }}"
-          loop: "{{ ['free', 'serial', 'skipped', 'repeat'] | product(__leapp_test_roles) | list }}"
+          loop: "{{ ['free', 'serial', 'skipped', 'repeat', 'failed'] | product(__leapp_test_roles) | list }}"
           loop_control:
             label: "{{ item.0 }} {{ item.1 }}"
 
-        - name: Assert the first host did not record anything when it was skipped
+        - name: Assert the first host did not record anything when it was skipped or failed
           ansible.builtin.assert:
             that:
-              - ('skipped-' ~ item ~ '-1-' ~ __leapp_test_hosts[0]) not in __leapp_test_seen
+              - (item.0 ~ '-' ~ item.1 ~ '-1-' ~ __leapp_test_hosts[0]) not in __leapp_test_seen
+          loop: "{{ ['skipped', 'failed'] | product(__leapp_test_roles) | list }}"
+          loop_control:
+            label: "{{ item.0 }} {{ item.1 }}"
+
+        - name: Assert the other hosts used the timestamp set by the first host before it failed
+          ansible.builtin.assert:
+            that:
+              - __leapp_test_setter_dir == __leapp_test_survivor_dir
+            fail_msg: >-
+              {{ item }}: the first host set {{ __leapp_test_setter_dir }},
+              the other hosts used {{ __leapp_test_survivor_dir }}
+          vars:
+            __leapp_test_setter_dir: >-
+              {{ __leapp_test_seen['failed-' ~ item ~ '-setter-' ~ __leapp_test_hosts[0]] | split('|') | first }}
+            __leapp_test_survivor_dir: >-
+              {{ __leapp_test_seen['failed-' ~ item ~ '-1-' ~ __leapp_test_hosts[1]] | split('|') | first }}
           loop: "{{ __leapp_test_roles }}"
 
         - name: Assert the timestamp of a run changes while the report directory stays the same
