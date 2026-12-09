@@ -131,8 +131,8 @@
       loop: "{{ ['analysis', 'upgrade'] }}"
 
     - name: Wait until every host has set the timestamp
-      ansible.builtin.command: sleep 2
-      changed_when: false
+      ansible.builtin.wait_for:
+        timeout: 2
 
     - name: Record what this host sees
       ansible.builtin.include_tasks: "{{ __leapp_test_tmp }}/record.yml"
@@ -162,8 +162,8 @@
       loop: "{{ ['analysis', 'upgrade'] }}"
 
     - name: Pause so that the next batch starts in a different second
-      ansible.builtin.command: sleep 1.1
-      changed_when: false
+      ansible.builtin.wait_for:
+        timeout: 1
       run_once: true
 
 # ----------------------------------------------------------------------------
@@ -210,8 +210,8 @@
       loop: "{{ ['analysis', 'upgrade'] }}"
 
     - name: Pause so that the second run starts in a different second
-      ansible.builtin.command: sleep 1.1
-      changed_when: false
+      ansible.builtin.wait_for:
+        timeout: 1
 
     - name: Lock the timestamps, second run
       ansible.builtin.include_tasks: "{{ __leapp_test_tmp }}/repeat_{{ item }}_lock.yml"
@@ -250,8 +250,8 @@
           loop: "{{ ['analysis', 'upgrade'] }}"
 
         - name: Pause so that a timestamp set later would differ
-          ansible.builtin.command: sleep 1.1
-          changed_when: false
+          ansible.builtin.wait_for:
+            timeout: 1
 
         - name: Fail the first host
           ansible.builtin.fail:
