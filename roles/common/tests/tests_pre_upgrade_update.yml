@@ -1,13 +1,23 @@
 ---
 # Tests roles/common/tasks/pre_upgrade_update.yml.
+#
+# Scenarios 1 and 2 use a guaranteed-missing package, so the availability probe
+# fails on any host, whatever its repositories provide. Scenarios 3 and 4 make
+# the package available by pointing the package list at bash, and run the role
+# in a check mode block so nothing is installed or updated and the registers
+# the role leaves behind show whether the install ran.
 - name: Test pre_upgrade_update
   hosts: all
   gather_facts: false
   vars:
     leapp_upgrade_type: cdn
     __leapp_pre_upgrade_update: false
+
+    # A leapp-upgrade family package no repository provides, so the
+    # availability probe fails on any host. The scenarios that need an
+    # available package override this with bash.
     __leapp_packages:
-      - leapp-upgrade
+      - leapp-upgrade-nonexistent-pkg
   tasks:
     - name: Test | Scenario 1 - installed leapp packages without a source are left alone
       block:
@@ -16,8 +26,8 @@
             ansible_facts:
               distribution_major_version: "9"
               packages:
-                leapp-upgrade-el9toel10:
-                  - name: leapp-upgrade-el9toel10
+                leapp-upgrade-nonexistent-pkg:
+                  - name: leapp-upgrade-nonexistent-pkg
 
         - name: Test | Scenario 1 | Run pre_upgrade_update
           ansible.builtin.include_role:
@@ -27,7 +37,8 @@
         - name: Test | Scenario 1 | Assert the packages were left alone
           ansible.builtin.assert:
             that:
-              - "'leapp-upgrade-el9toel10' in ansible_facts['packages']"
+              - "'leapp-upgrade-nonexistent-pkg' in ansible_facts['packages']"
+              - __leapp_pkg_leapp_upgrade_install is skipped
 
     - name: Test | Scenario 2 - missing leapp packages without a source fail the install
       block:
@@ -50,5 +61,61 @@
           ansible.builtin.assert:
             that:
               - "'Install leapp packages' in ansible_failed_task.name"
-              - "'leapp-upgrade' in ansible_failed_result.msg"
+              - >-
+                'leapp-upgrade-nonexistent-pkg' in ansible_failed_result.msg
+                or 'leapp-upgrade-nonexistent-pkg' in ansible_failed_result.failures | default([]) | join(' ')
+
+    - name: Test | Scenario 3 - missing leapp packages from a repository are installed
+      block:
+        - name: Test | Scenario 3 | Pretend leapp is not installed
+          ansible.builtin.set_fact:
+            ansible_facts:
+              distribution_major_version: "9"
+              packages: {}
+
+        - name: Test | Scenario 3 | Run pre_upgrade_update without changing the host
+          check_mode: true
+          block:
+            - name: Test | Scenario 3 | Run pre_upgrade_update
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: pre_upgrade_update.yml
+              vars:
+                __leapp_packages:
+                  - bash
+
+        - name: Test | Scenario 3 | Assert the install was attempted
+          ansible.builtin.assert:
+            that:
+              - __leapp_pkg_leapp_upgrade_available_probe is not failed
+              - __leapp_pkg_leapp_upgrade_install is not skipped
+              - __leapp_pkg_leapp_upgrade_install is not failed
+
+    - name: Test | Scenario 4 - installed leapp packages from a repository are updated
+      block:
+        - name: Test | Scenario 4 | Pretend leapp is installed
+          ansible.builtin.set_fact:
+            ansible_facts:
+              distribution_major_version: "9"
+              packages:
+                leapp-upgrade-nonexistent-pkg:
+                  - name: leapp-upgrade-nonexistent-pkg
+
+        - name: Test | Scenario 4 | Run pre_upgrade_update without changing the host
+          check_mode: true
+          block:
+            - name: Test | Scenario 4 | Run pre_upgrade_update
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: pre_upgrade_update.yml
+              vars:
+                __leapp_packages:
+                  - bash
+
+        - name: Test | Scenario 4 | Assert the update was attempted
+          ansible.builtin.assert:
+            that:
+              - __leapp_pkg_leapp_upgrade_available_probe is not failed
+              - __leapp_pkg_leapp_upgrade_install is not skipped
+              - __leapp_pkg_leapp_upgrade_install is not failed
 ...

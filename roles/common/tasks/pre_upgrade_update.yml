@@ -37,6 +37,8 @@
       if ansible_facts["distribution_major_version"] | int == 7
       else omit }}
     state: latest # noqa package-latest
+  # Registered so the tests can assert whether the install ran.
+  register: __leapp_pkg_leapp_upgrade_install
   vars:
     __leapp_pkg_leapp_upgrade_installed: "{{ ansible_facts['packages'] | d({}) | select('search', '^leapp-upgrade') | list | length > 0 }}"
     __leapp_pkg_leapp_upgrade_available: "{{ __leapp_pkg_leapp_upgrade_available_probe is not failed }}"

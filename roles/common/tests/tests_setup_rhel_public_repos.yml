@@ -51,7 +51,8 @@
                 __leapp_source_major_version: "9"
                 leapp_target_os: rhel
                 __leapp_packages:
-                  - leapp-upgrade
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: true
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
@@ -111,7 +112,8 @@
                 __leapp_source_major_version: "8"
                 leapp_target_os: rhel
                 __leapp_packages:
-                  - leapp-upgrade
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: true
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
@@ -169,7 +171,8 @@
                 __leapp_source_major_version: "9"
                 leapp_target_os: rhel
                 __leapp_packages:
-                  - leapp-upgrade
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: true
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
@@ -211,7 +214,8 @@
                 __leapp_source_major_version: "7"
                 leapp_target_os: rhel
                 __leapp_packages:
-                  - leapp-upgrade
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: true
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
@@ -253,7 +257,8 @@
                 __leapp_source_major_version: "9"
                 leapp_target_os: rhel
                 __leapp_packages:
-                  - leapp-upgrade
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: true
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
@@ -261,8 +266,8 @@
                 __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
                 ansible_facts:
                   packages:
-                    leapp-upgrade-el9toel10:
-                      - name: leapp-upgrade-el9toel10
+                    leapp-upgrade-nonexistent-pkg:
+                      - name: leapp-upgrade-nonexistent-pkg
 
             - name: Test | Scenario 5 | Run setup-rhel-public-repos
               ansible.builtin.include_role:
@@ -301,7 +306,8 @@
                 __leapp_source_major_version: "9"
                 leapp_target_os: rhel
                 __leapp_packages:
-                  - leapp-upgrade
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: true
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
@@ -349,7 +355,8 @@
                 __leapp_source_major_version: "9"
                 leapp_target_os: rhel
                 __leapp_packages:
-                  - leapp-upgrade
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: true
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
@@ -357,8 +364,8 @@
                 __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
                 ansible_facts:
                   packages:
-                    leapp-upgrade-el9toel10:
-                      - name: leapp-upgrade-el9toel10
+                    leapp-upgrade-nonexistent-pkg:
+                      - name: leapp-upgrade-nonexistent-pkg
                     subscription-manager:
                       - name: subscription-manager
 
@@ -397,7 +404,8 @@
                 __leapp_source_major_version: "9"
                 leapp_target_os: ""
                 __leapp_packages:
-                  - leapp-upgrade
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: true
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
@@ -442,6 +450,7 @@
                 # availability probe succeeds.
                 __leapp_packages:
                   - bash
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: true
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
@@ -487,7 +496,8 @@
                 __leapp_source_major_version: "9"
                 leapp_target_os: rhel
                 __leapp_packages:
-                  - leapp-upgrade
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
                 __leapp_client_tools_allowed: false
                 __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
                 __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
