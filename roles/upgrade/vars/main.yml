@@ -26,9 +26,11 @@ __leapp_rhsm_activation_keys: >-
   + ([leapp_satellite_activation_key_post_upgrade] if leapp_upgrade_type == 'satellite' else []) }}
 
 # Leapp uses RHSM unless the upgrade type or the Leapp options disable it.
+# The options are matched without the quotes the shell removes before
+# passing them to Leapp.
 __leapp_uses_rhsm: >-
   {{ leapp_upgrade_type in ['cdn', 'satellite']
-  and '--no-rhsm' not in leapp_upgrade_opts.split()
+  and '--no-rhsm' not in (leapp_upgrade_opts | replace("'", '') | replace('"', '')).split()
   and leapp_env_vars['LEAPP_NO_RHSM'] | default('0') | string != '1' }}
 
 __leapp_upgrade_rhsm_register: >-
