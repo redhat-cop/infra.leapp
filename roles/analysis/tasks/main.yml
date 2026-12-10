@@ -27,7 +27,8 @@
     name: infra.leapp.common
     tasks_from: setup-rhel-public-repos.yml
   vars:
-    __leapp_client_tools_allowed: "{{ leapp_analysis_allow_rhsm_changes | bool }}"
+    __leapp_client_tools_allowed: "{{ leapp_analysis_allow_rhsm_changes | bool
+      and __leapp_analysis_rhsm_register | bool }}"
 
 - name: Ensure ansible_facts used by role
   ansible.builtin.include_role:

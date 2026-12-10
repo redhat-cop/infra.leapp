@@ -18,8 +18,11 @@
 # - __leapp_rhsm_client_package - the subscription-manager package, from
 #   the common role defaults
 # - __leapp_client_tools_allowed - whether the client tools repository may
-#   be set up; the analysis role passes its leapp_analysis_allow_rhsm_changes,
-#   the upgrade role always allows it. Defaults to true when not passed.
+#   be set up; the calling roles pass whether this run registers the host
+#   with an activation key: the upgrade role its
+#   __leapp_upgrade_rhsm_register, the analysis role its
+#   leapp_analysis_allow_rhsm_changes and __leapp_analysis_rhsm_register.
+#   Defaults to true when not passed.
 # Test seams:
 # - __leapp_source_distribution - OPTIONAL - defaults to
 #   ansible_facts['distribution']

@@ -21,7 +21,7 @@ The role also generates a `remediate.yml` playbook that you can use to run remed
 | Name                      | Type   | Default value | Description |
 |---------------------------|--------|---------------|-------------|
 | leapp_upgrade_type        | String | "cdn"         | Set to "cdn" for hosts registered with Red Hat CDN, "rhui" for hosts using rhui repos, "satellite" for hosts registered to Satellite, and "custom" for custom repos. |
-| leapp_analysis_allow_rhsm_changes | Boolean | false | Allow analysis to change the host's RHSM setup, such as registering it with activation keys, installing subscription-manager, or setting up the Red Hat public repositories. Does not affect the `upgrade` role. |
+| leapp_analysis_allow_rhsm_changes | Boolean | false | Allow analysis to change the host's RHSM setup, such as registering it with activation keys or installing `subscription-manager`. Does not affect the `upgrade` role. |
 | leapp_pre_upgrade_update  | bool   | false         | Whether to make the role clear the versionlock list, update all packages and optionally reboot if any packages were updated. This can be destructive and cause downtime. |
 | leapp_reboot_timeout      | Int    | 7200          | Integer for maximum seconds to wait for reboot to complete. |
 | leapp_post_reboot_delay   | Int    | 120           | Integer to pass to the reboot post_reboot_delay option. |
@@ -30,7 +30,7 @@ The role also generates a `remediate.yml` playbook that you can use to run remed
 
 The Leapp allows conversion of other distributions to RHEL during the upgrade. The recognized distributions for conversion are CentOS Stream, AlmaLinux, Rocky Linux, and Oracle Linux, from an EL8 or newer source. In order to run analysis with the conversion enabled, set the `leapp_target_os` variable to `rhel`.
 
-On non-RHEL sources, the role installs the leapp packages and `subscription-manager` through Red Hat's public repositories when they are not installed and no other repository provides them. During analysis, the client tools repository requires `leapp_analysis_allow_rhsm_changes: true`.
+On non-RHEL sources, the role sets up Red Hat's public repositories when the packages they provide are neither installed nor available from another repository, and installs the leapp packages from the leapp repository. The client tools repository for `subscription-manager` is only set up, and the package installed from it, when analysis registers the host with an activation key, which requires `leapp_analysis_allow_rhsm_changes: true`.
 
 While there is currently no official support for the conversion process in Leapp, there is a [Knowledgebase article](https://access.redhat.com/kb/7141841) for the Leapp utility that can help with the upgrade and conversion journey.
 

@@ -14,7 +14,7 @@
     name: infra.leapp.common
     tasks_from: setup-rhel-public-repos.yml
   vars:
-    __leapp_client_tools_allowed: true
+    __leapp_client_tools_allowed: "{{ __leapp_upgrade_rhsm_register | bool }}"
 
 - name: Ensure ansible_facts used by role
   ansible.builtin.include_role:
