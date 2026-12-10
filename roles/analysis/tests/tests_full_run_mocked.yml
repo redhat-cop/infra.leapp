@@ -1,11 +1,13 @@
 ---
 # Tests the full analysis flow with both leapp and rhc mocked
 # (tests/roles/leapp_mocked and tests/roles/rhc_mocked), so it runs on any
-# host without leapp installed or a registration: the role registers with
-# the mocked rhc role, executes the mocked leapp, parses the mocked report,
-# and fetches the reports to the controller. Nothing is installed (the leapp
-# package list is empty and the rhsm client is the installed bash), and the
-# rpm query, the facts, and the reports are redirected through test seams.
+# RHEL 7 or later host without leapp installed or a registration (RHEL 6
+# uses the preupg flow, which the mocks do not cover): the role registers
+# with the mocked rhc role, executes the mocked leapp, parses the mocked
+# report, and fetches the reports to the controller. Nothing is installed
+# (the leapp package list is empty and the rhsm client is the installed
+# bash), and the rpm query, the facts, and the reports are redirected
+# through test seams.
 - name: Test the analysis full run with mocked leapp and rhc
   hosts: all
   become: true
@@ -19,6 +21,10 @@
     __leapp_rhsm_client_package: bash
     __leapp_execution_role: "{{ playbook_dir }}/../../../tests/roles/leapp_mocked"
   tasks:
+    - name: Test | End on hosts the mocked flow does not cover
+      ansible.builtin.meta: end_host
+      when: ansible_facts['distribution_major_version'] | int < 7
+
     - name: Test | Prepare the controller workdir and the host facts dir
       block:
         - name: Test | Create the controller workdir
