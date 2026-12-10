@@ -6,6 +6,10 @@
 - name: pre_upgrade_update | Ensure ansible_facts used by role
   ansible.builtin.include_tasks: set_facts.yml
 
+- name: pre_upgrade_update | Gather the installed packages
+  ansible.builtin.package_facts:
+  when: ansible_facts['packages'] is not defined
+
 - name: pre_upgrade_update | Include custom_local_repos for local_repos_pre_leapp
   vars:
     __repos: "{{ leapp_local_repos_pre }}"
