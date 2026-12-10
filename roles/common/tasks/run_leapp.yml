@@ -23,12 +23,12 @@
     {{ __leapp_target_os_arg }} {{ __leapp_target_version_arg }}
     2>&1 | tee -a {{ __leapp_log_file }}
   vars:
-    # Leapp CLI flags for the target os and version. Each is empty when the
-    # variable is not set. The validate_target_vars.yml checks the values
-    # before any run.
-    __leapp_target_os_arg: "{{ ('--target-os ' ~ leapp_target_os)
+    # Leapp CLI flags for the target os and version, with the values quoted
+    # for the shell. Each is empty when the variable is not set. The
+    # validate_target_vars.yml checks the values before any run.
+    __leapp_target_os_arg: "{{ ('--target-os ' ~ (leapp_target_os | quote))
       if leapp_target_os | d('') | string | length > 0 else '' }}"
-    __leapp_target_version_arg: "{{ ('--target ' ~ (leapp_target_version | d('') | string))
+    __leapp_target_version_arg: "{{ ('--target ' ~ (leapp_target_version | d('') | string | quote))
       if leapp_target_version | d('') | string | length > 0 else '' }}"
   environment: "{{ leapp_env_vars }}"
   args:
