@@ -12,7 +12,7 @@
 
 - name: run_leapp | Write the mocked report files
   ansible.builtin.copy:
-    dest: "{{ __leapp_reports_dir | default('/var/log/leapp') }}/{{ item.basename }}"
+    dest: "{{ __leapp_reports_dir }}/{{ item.basename }}"
     content: "{{ item.content }}"
     mode: "0644"
   loop:
@@ -27,5 +27,5 @@
   ansible.builtin.set_fact:
     __leapp_execution_result:
       rc: 0
-      stdout: A report has been generated at /var/log/leapp/leapp-report.json
+      stdout: A report has been generated at {{ __leapp_reports_dir }}/leapp-report.json
 ...

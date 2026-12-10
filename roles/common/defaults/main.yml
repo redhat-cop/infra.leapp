@@ -7,4 +7,8 @@ __leapp_rhsm_role: "{{ leapp_system_roles_collection }}.rhc"
 # Package installed before registering (test seam: point it at a package the
 # test can install).
 __leapp_rhsm_client_package: subscription-manager
+# Directory where the leapp reports live. The analysis and upgrade roles
+# define their own, which win over this fallback; it only applies when
+# common tasks run without them.
+__leapp_reports_dir: /var/log/leapp
 ...

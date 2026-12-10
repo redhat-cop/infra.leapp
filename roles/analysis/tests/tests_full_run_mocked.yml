@@ -5,15 +5,13 @@
 # the mocked rhc role, executes the mocked leapp, parses the mocked report,
 # and fetches the reports to the controller. Nothing is installed (the leapp
 # package list is empty and the rhsm client is the installed bash), and the
-# rpm query and facts directory are redirected through test seams.
+# rpm query, the facts, and the reports are redirected through test seams.
 - name: Test the analysis full run with mocked leapp and rhc
   hosts: all
   become: true
   vars:
     leapp_secure_logging: true
     leapp_analysis_allow_rhsm_changes: true
-    # Keep the run hermetic: never clear versionlocks, update packages, or
-    # reboot the host, whatever the role defaults are.
     leapp_pre_upgrade_update: false
     leapp_preupg_opts: "--debug"
     __leapp_packages: []
@@ -31,7 +29,7 @@
           become: false
           register: __test_workdir_controller
 
-        - name: Test | Create the host facts dir
+        - name: Test | Create the host facts and reports dir
           ansible.builtin.tempfile:
             state: directory
             prefix: leapp_facts
@@ -41,6 +39,7 @@
           ansible.builtin.set_fact:
             leapp_workdir_controller: "{{ __test_workdir_controller.path }}"
             __leapp_facts_dir: "{{ __test_facts_dir.path }}"
+            __leapp_reports_dir: "{{ __test_facts_dir.path }}"
             __leapp_non_rhel_packages: []
 
     - name: Test | Scenario 1 - a cdn analysis registers, runs leapp, and fetches the reports
@@ -165,16 +164,10 @@
           when: __test_workdir_controller is defined
           tags: tests::cleanup
 
-        - name: Cleanup | Remove the host facts dir
+        - name: Cleanup | Remove the host facts and reports dir
           ansible.builtin.file:
             path: "{{ __test_facts_dir.path }}"
             state: absent
           when: __test_facts_dir is defined
-          tags: tests::cleanup
-
-        - name: Cleanup | Include cleanup logs
-          ansible.builtin.include_role:
-            name: infra.leapp.common
-            tasks_from: cleanup_logs.yml
           tags: tests::cleanup
 ...
