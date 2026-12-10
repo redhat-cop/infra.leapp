@@ -1,6 +1,8 @@
 ---
 # defaults file for common
 leapp_os_path: $PATH
+# Hide sensitive values, such as activation keys, in the task output.
+leapp_secure_logging: true
 
 # Role that registers the host with RHSM (test seam: point it at a mock role).
 __leapp_rhsm_role: "{{ leapp_system_roles_collection }}.rhc"

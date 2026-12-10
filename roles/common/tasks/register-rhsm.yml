@@ -11,6 +11,7 @@
   when:
     - __leapp_register_organization | length > 0
     - __leapp_register_activation_key | length > 0
+  no_log: "{{ leapp_secure_logging }}"
   block:
     # The rhc role does not install subscription-manager when reconnecting.
     - name: register-rhsm | Ensure subscription-manager is installed
