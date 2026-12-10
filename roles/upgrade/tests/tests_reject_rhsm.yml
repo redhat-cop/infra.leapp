@@ -143,4 +143,27 @@
             fail_msg: >-
               Expected keys with LEAPP_NO_RHSM=1 to fail the input check,
               failed at {{ ansible_failed_task.name }} with {{ ansible_failed_result.msg | default('') }}.
+
+    - name: Test | Scenario 7 - activation keys combined with a quoted --no-rhsm
+      block:
+        - name: Test | Scenario 7 | Run the upgrade role
+          ansible.builtin.include_role:
+            name: infra.leapp.upgrade
+          vars:
+            leapp_cdn_organization: test-org
+            leapp_cdn_activation_key: test-key
+            leapp_upgrade_opts: "--debug '--no-rhsm'"
+
+        - name: Test | Scenario 7 | Fail if the role unexpectedly passed the checks
+          ansible.builtin.fail:
+            msg: Expected the upgrade role to reject activation keys combined with a quoted --no-rhsm.
+      rescue:
+        - name: Test | Scenario 7 | Assert the combination was rejected
+          ansible.builtin.assert:
+            that:
+              - "'Refuse registration when Leapp does not use RHSM' in ansible_failed_task.name"
+              - "'make Leapp skip RHSM' in ansible_failed_result.msg"
+            fail_msg: >-
+              Expected keys with a quoted --no-rhsm to fail the input check,
+              failed at {{ ansible_failed_task.name }} with {{ ansible_failed_result.msg | default('') }}.
 ...
