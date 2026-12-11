@@ -15,8 +15,12 @@
     leapp_satellite_activation_key: <activation_key>
     leapp_satellite_activation_key_post_analysis: <activation_key_post_analysis>
 
+    # Analysis only registers the host with the provided credentials above when
+    # this flag is true.
+    leapp_analysis_allow_rhsm_changes: true
+
     # Additional variables that inflience the analysis execution (see roles/analysis/README.md)
-    leapp_preupg_opts: --target 9.6
+    leapp_target_version: "9.6"
     leapp_answerfile: |
       [remove_pam_pkcs11_module_check]
       confirm = True

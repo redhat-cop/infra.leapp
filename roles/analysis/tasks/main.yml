@@ -1,4 +1,27 @@
 ---
+- name: Check RHSM registration inputs
+  ansible.builtin.include_role:
+    name: infra.leapp.common
+    tasks_from: check_rhsm.yml
+
+- name: Check that analysis is allowed to change RHSM registration
+  ansible.builtin.assert:
+    that: >-
+      leapp_analysis_allow_rhsm_changes | bool
+      or not (__leapp_analysis_rhsm_register | bool
+      or __leapp_analysis_satellite_register_post_analysis | bool)
+    fail_msg: >-
+      Analysis would register the host with RHSM using the supplied
+      organization and activation key. Set leapp_analysis_allow_rhsm_changes
+      to true to allow it, or register the host beforehand and supply the
+      activation keys only to the upgrade role.
+    quiet: true
+
+- name: Validate the leapp target os and version variables
+  ansible.builtin.include_role:
+    name: infra.leapp.common
+    tasks_from: validate_target_vars.yml
+
 - name: Ensure ansible_facts used by role
   ansible.builtin.include_role:
     name: infra.leapp.common

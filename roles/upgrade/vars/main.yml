@@ -11,6 +11,37 @@ __leapp_upgrade_required_facts:
 __leapp_upgrade_required_facts_subsets: "{{ ['!all', '!min'] +
   __leapp_upgrade_required_facts }}"
 
+# RHSM organization and activation keys for the selected upgrade type. Only
+# "cdn" and "satellite" register with RHSM.
+__leapp_rhsm_organization: >-
+  {{ leapp_cdn_organization if leapp_upgrade_type == 'cdn'
+  else leapp_satellite_organization if leapp_upgrade_type == 'satellite'
+  else '' }}
+__leapp_rhsm_activation_key: >-
+  {{ leapp_cdn_activation_key if leapp_upgrade_type == 'cdn'
+  else leapp_satellite_activation_key if leapp_upgrade_type == 'satellite'
+  else '' }}
+__leapp_rhsm_activation_keys: >-
+  {{ [__leapp_rhsm_activation_key]
+  + ([leapp_satellite_activation_key_post_upgrade] if leapp_upgrade_type == 'satellite' else []) }}
+
+# Leapp uses RHSM unless the upgrade type or the Leapp options disable it.
+# The options are matched without the quotes the shell removes before
+# passing them to Leapp.
+__leapp_uses_rhsm: >-
+  {{ leapp_upgrade_type in ['cdn', 'satellite']
+  and '--no-rhsm' not in (leapp_upgrade_opts | replace("'", '') | replace('"', '')).split()
+  and leapp_env_vars['LEAPP_NO_RHSM'] | default('0') | string != '1' }}
+
+__leapp_upgrade_rhsm_register: >-
+  {{ __leapp_rhsm_organization | length > 0
+  and __leapp_rhsm_activation_key | length > 0 }}
+__leapp_upgrade_satellite_register_post_upgrade: >-
+  {{ leapp_upgrade_type == 'satellite'
+  and leapp_satellite_organization | length > 0
+  and leapp_satellite_activation_key_post_upgrade | length > 0
+  and leapp_satellite_activation_key_post_upgrade != leapp_satellite_activation_key }}
+
 __leapp_logs_name: ansible_leapp_upgrade
 __leapp_reports_controller_dir: "{{ leapp_workdir_controller }}/{{ __leapp_logs_name }}_logs_{{ __leapp_timestamp }}"
 __leapp_reports_dir: /var/log/leapp
@@ -19,8 +50,6 @@ __leapp_log_file: "{{ __leapp_reports_dir }}/{{ __leapp_log_file_basename }}"
 __leapp_report_json: "{{ __leapp_reports_dir }}/leapp-report.json"
 __leapp_report_txt: "{{ __leapp_reports_dir }}/leapp-report.txt"
 __leapp_upgrade_log: "{{ __leapp_reports_dir }}/leapp-upgrade.log"
-__leapp_packages:
-  - leapp-upgrade
 __default_leapp_repos_el7_by_arch:
   x86_64:
     - rhel-7-server-extras-rpms

@@ -1,5 +1,14 @@
 ---
 # defaults file for analysis
+
+# Role that runs the leapp command (test seam: point it at a mock role).
+__leapp_execution_role: infra.leapp.common
+
+# Packages installed before leapp runs (test seam: set it to an empty list
+# to run the role without installing leapp).
+__leapp_packages:
+  - leapp-upgrade
+
 # If defined, leapp_answerfile will be used as the contents of /var/log/leapp/answerfile.
 # leapp_answerfile: |
 #   [remove_pam_pkcs11_module_check]
@@ -11,6 +20,22 @@ leapp_upgrade_type: cdn
 # leapp_upgrade_type: custom
 
 leapp_preupg_opts: "{{ '--no-rhsm' if leapp_upgrade_type == 'rhui' or leapp_upgrade_type == 'custom' else '' }}"
+
+# Leapp target os and version, passed to leapp as --target-os/--target. Use
+# these variables instead of putting the flags into leapp_preupg_opts.
+# Empty means the leapp defaults: the source distro and its default target
+# version.
+leapp_target_os: ""
+leapp_target_version: ""
+
+# Allow analysis to change the host's RHSM setup, such as registering it with
+# activation keys or installing subscription-manager.
+leapp_analysis_allow_rhsm_changes: false
+
+# Organization and activation key to register with Red Hat CDN when
+# leapp_upgrade_type is "cdn". Leave both empty to use the existing registration.
+leapp_cdn_organization: ""
+leapp_cdn_activation_key: ""
 
 # Satellite Organization and Activation Keys are required if using Satellite to change content views
 # unless the content view already in use has all required repositories.

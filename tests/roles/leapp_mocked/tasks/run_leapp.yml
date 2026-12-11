@@ -1,0 +1,102 @@
+---
+# Mock for the leapp execution task, reached through the __leapp_execution_role
+# seam. Runs the real common run_leapp.yml with a mock in place of leapp, so
+# the command line, environment and result handling are exercised as in a
+# real run. The mock records how it was called and, when it reports a
+# generated report, writes the report files the rest of the role expects.
+# Each call is appended to __test_leapp_calls, even when run_leapp.yml fails:
+# - subcommand, opts - the inputs run_leapp.yml was called with
+# - argv - the arguments the mock received, cmdline - argv joined by spaces
+# - path - the PATH the mock ran with
+# - env - the environment the mock ran with, as a dict
+# - rc - the exit code of the command
+# Inputs:
+# - __test_leapp_rc - OPTIONAL - the mock's exit code, defaults to 0
+# - __test_leapp_report_generated - OPTIONAL - whether the mock writes the
+#   report files and prints that the report has been generated, defaults to
+#   true
+# - __test_leapp_report_json - OPTIONAL - the leapp-report.json content, as a
+#   dict or a JSON string, defaults to a report without entries
+# - __test_leapp_report_txt - OPTIONAL - the leapp-report.txt content,
+#   defaults to a report without inhibitors
+- name: run_leapp | Run the real execution task with the leapp mock
+  block:
+    - name: run_leapp | Create the leapp mock directory
+      ansible.builtin.tempfile:
+        state: directory
+        prefix: leapp_mock
+      register: __test_leapp_mock_dir
+
+    - name: run_leapp | Write the leapp mock
+      ansible.builtin.copy:
+        dest: "{{ __test_leapp_mock_dir.path }}/leapp"
+        mode: "0755"
+        content: |
+          #!/bin/bash
+          printf '%s\n' "$@" > {{ (__test_leapp_mock_dir.path ~ '/args') | quote }}
+          printf '%s' "$PATH" > {{ (__test_leapp_mock_dir.path ~ '/path') | quote }}
+          command -p env -0 > {{ (__test_leapp_mock_dir.path ~ '/env') | quote }}
+          {% if __test_leapp_report_generated | d(true) | bool %}
+          echo "A report has been generated at {{ __leapp_reports_dir }}/leapp-report.json"
+          {% endif %}
+          exit {{ __test_leapp_rc | d(0) | int }}
+
+    - name: run_leapp | Write the mocked report files
+      ansible.builtin.copy:
+        dest: "{{ __leapp_reports_dir }}/{{ item.basename }}"
+        content: "{{ item.content }}"
+        mode: "0644"
+      loop:
+        - basename: leapp-report.txt
+          content: "{{ __test_leapp_report_txt | d(__test_leapp_default_report_txt) }}"
+        - basename: leapp-report.json
+          content: "{{ (__test_leapp_report_json_value | to_json)
+            if __test_leapp_report_json_value is mapping else __test_leapp_report_json_value }}"
+      vars:
+        __test_leapp_default_report_txt: |
+          Mocked leapp {{ __leapp_execution_subcommand }} report.
+          No inhibitors were found.
+        __test_leapp_report_json_value: "{{ __test_leapp_report_json | d({'entries': []}) }}"
+      when: __test_leapp_report_generated | d(true) | bool
+
+    - name: run_leapp | Run the real execution task
+      ansible.builtin.include_role:
+        name: infra.leapp.common
+        tasks_from: run_leapp.yml
+      vars:
+        __leapp_execution_command: "{{ __test_leapp_mock_dir.path }}/leapp"
+        leapp_async_timeout_maximum: 0
+        leapp_async_poll_interval: 0
+  always:
+    - name: run_leapp | Read what the leapp mock received
+      ansible.builtin.slurp:
+        src: "{{ __test_leapp_mock_dir.path }}/{{ item }}"
+      loop:
+        - args
+        - path
+        - env
+      register: __test_leapp_mock_capture
+      failed_when: false
+
+    - name: run_leapp | Record the leapp invocation
+      ansible.builtin.set_fact:
+        __test_leapp_calls: "{{ __test_leapp_calls | default([]) + [__test_leapp_call] }}"
+      vars:
+        __test_leapp_captured: "{{ __test_leapp_mock_capture.results
+          | map(attribute='content', default='') | map('b64decode') | list }}"
+        __test_leapp_argv: "{{ __test_leapp_captured[0].splitlines() }}"
+        __test_leapp_call:
+          subcommand: "{{ __leapp_execution_subcommand }}"
+          opts: "{{ __leapp_execution_opts }}"
+          argv: "{{ __test_leapp_argv }}"
+          cmdline: "{{ __test_leapp_argv | join(' ') }}"
+          path: "{{ __test_leapp_captured[1] }}"
+          env: "{{ dict(__test_leapp_captured[2].split('\x00') | select('search', '=') | map('split', '=', 1)) }}"
+          rc: "{{ __leapp_execution_result.rc | d(none) }}"
+
+    - name: run_leapp | Remove the leapp mock directory
+      ansible.builtin.file:
+        path: "{{ __test_leapp_mock_dir.path }}"
+        state: absent
+      when: __test_leapp_mock_dir.path is defined
+...

@@ -1,0 +1,9 @@
+summary: Test the analysis full run with mocked leapp and rhc
+duration: 1h
+tag:
+  - role_test
+  - analysis
+environment:
+  TEST_NAME: "Role test: analysis full-run mocked"
+  PLAYBOOK: "roles/analysis/tests/tests_full_run_mocked.yml"
+  LOGFILE_PREFIX: "role-analysis_full_run_mocked"

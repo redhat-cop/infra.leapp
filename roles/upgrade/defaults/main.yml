@@ -1,11 +1,27 @@
 ---
 # defaults file for upgrade
+
+# Role that runs the leapp command (test seam: point it at a mock role).
+__leapp_execution_role: infra.leapp.common
+
+# Packages installed before leapp runs (test seam: set it to an empty list
+# to run the role without installing leapp).
+__leapp_packages:
+  - leapp-upgrade
+
 leapp_upgrade_type: cdn
 # leapp_upgrade_type: satellite
 # leapp_upgrade_type: rhui
 # leapp_upgrade_type: custom
 
 leapp_upgrade_opts: "{{ '--no-rhsm' if leapp_upgrade_type == 'rhui' or leapp_upgrade_type == 'custom' else '' }}"
+
+# Leapp target os and version, passed to leapp as --target-os/--target. Use
+# these variables instead of putting the flags into leapp_upgrade_opts.
+# Empty means the leapp defaults: the source distro and its default target
+# version.
+leapp_target_os: ""
+leapp_target_version: ""
 
 leapp_repos_enabled: []
 # leapp_repos_enabled:
@@ -14,6 +30,11 @@ leapp_repos_enabled: []
 # rhel_7_network_install_repo_url is deprecated, use leapp_rhel_7_network_install_repo_url instead
 # leapp_rhel_7_network_install_repo_url: http://capsule1.example.com/pub/ISO/RHEL7.9
 leapp_rhel_7_network_install_repo_url: "{{ rhel_7_network_install_repo_url | default('http://capsule1.example.com/pub/ISO/RHEL7.9') }}"
+
+# Organization and activation key to register with Red Hat CDN when
+# leapp_upgrade_type is "cdn". Leave both empty to use the existing registration.
+leapp_cdn_organization: ""
+leapp_cdn_activation_key: ""
 
 # Satellite Organization and Activation Keys are required if using Satellite to change content views
 # unless the content view already in use has all required repositories.

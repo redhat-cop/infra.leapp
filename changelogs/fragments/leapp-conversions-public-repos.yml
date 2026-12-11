@@ -1,0 +1,9 @@
+---
+minor_changes:
+  - >-
+    analysis, upgrade - when converting CentOS Stream, AlmaLinux, Rocky
+    Linux or Oracle Linux to RHEL, set up Red Hat's public leapp
+    repository and install the leapp packages from it when no other
+    repository provides them, and set up the client tools repository
+    and install ``subscription-manager`` from it only when the run
+    registers the host with an activation key.

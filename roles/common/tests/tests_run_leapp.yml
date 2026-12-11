@@ -1,0 +1,255 @@
+---
+# Tests roles/common/tasks/run_leapp.yml.
+#
+# The leapp command is replaced through the __leapp_execution_command seam by
+# the mock in tests/roles/leapp_mocked, which runs the real task file and
+# records the arguments, PATH, environment and exit code leapp would get. The
+# mock's exit code and whether it reports a generated report are set per
+# scenario, which covers the result handling: preupgrade fails only without a
+# report, upgrade fails on any non-zero exit code. The log and report files go
+# to a temporary directory, so the test runs on any host without leapp.
+- name: Test run_leapp
+  hosts: all
+  gather_facts: false
+  vars:
+    __test_leapp_mock_role: "{{ playbook_dir }}/../../../tests/roles/leapp_mocked"
+    leapp_env_vars: {}
+    leapp_repos_enabled: []
+  tasks:
+    - name: Test | Run the scenarios
+      block:
+        - name: Test | Create the log and reports directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: run_leapp
+          register: __test_dir
+
+        - name: Test | Redirect the log and report files
+          ansible.builtin.set_fact:
+            __leapp_reports_dir: "{{ __test_dir.path }}"
+            __leapp_log_file: "{{ __test_dir.path }}/leapp.log"
+
+        - name: Test | Scenario 1 - preupgrade gets the options, PATH and environment
+          block:
+            - name: Test | Scenario 1 | Clear the recorded calls
+              ansible.builtin.set_fact:
+                __test_leapp_calls: []
+
+            - name: Test | Scenario 1 | Run run_leapp
+              ansible.builtin.include_role:
+                name: "{{ __test_leapp_mock_role }}"
+                tasks_from: run_leapp.yml
+              vars:
+                __leapp_execution_subcommand: preupgrade
+                __leapp_execution_opts: --debug
+                leapp_repos_enabled:
+                  - test-repo
+                leapp_os_path: /opt/leapp-test/bin:$PATH
+                leapp_env_vars:
+                  LEAPP_TEST_VAR: test-value
+
+            - name: Test | Scenario 1 | Read the log file
+              ansible.builtin.slurp:
+                src: "{{ __leapp_log_file }}"
+              register: __test_log
+
+            - name: Test | Scenario 1 | Assert the leapp invocation
+              ansible.builtin.assert:
+                that:
+                  - __test_leapp_calls | length == 1
+                  - __test_leapp_calls[0].argv
+                    == ['preupgrade', '--report-schema=1.2.0', '--debug', '--enablerepo', 'test-repo']
+                  - __test_leapp_calls[0].path is match('/opt/leapp-test/bin:')
+                  - __test_leapp_calls[0].env['LEAPP_TEST_VAR'] == 'test-value'
+                  - __test_leapp_calls[0].rc == 0
+                  - "'report has been generated' in (__test_log.content | b64decode)"
+                fail_msg: >-
+                  Unexpected leapp invocation {{ __test_leapp_calls | to_json }}.
+
+        - name: Test | Scenario 2 - preupgrade with inhibitors passes on a non-zero exit code
+          block:
+            - name: Test | Scenario 2 | Clear the recorded calls
+              ansible.builtin.set_fact:
+                __test_leapp_calls: []
+
+            - name: Test | Scenario 2 | Run run_leapp
+              ansible.builtin.include_role:
+                name: "{{ __test_leapp_mock_role }}"
+                tasks_from: run_leapp.yml
+              vars:
+                __leapp_execution_subcommand: preupgrade
+                __leapp_execution_opts: ""
+                __test_leapp_rc: 1
+                __test_leapp_report_txt: |
+                  Risk Factor: high (inhibitor)
+                  Title: Test inhibitor
+                __test_leapp_report_json:
+                  entries:
+                    - key: test-inhibitor
+                      title: Test inhibitor
+                      severity: high
+                      groups:
+                        - inhibitor
+
+            - name: Test | Scenario 2 | Read the report files
+              ansible.builtin.slurp:
+                src: "{{ __leapp_reports_dir }}/{{ item }}"
+              loop:
+                - leapp-report.txt
+                - leapp-report.json
+              register: __test_reports
+
+            - name: Test | Scenario 2 | Assert the result was accepted with the inhibitor report
+              ansible.builtin.assert:
+                that:
+                  - __test_leapp_calls | length == 1
+                  - __test_leapp_calls[0].rc == 1
+                  - "'(inhibitor)' in (__test_reports.results[0].content | b64decode)"
+                  - (__test_reports.results[1].content | b64decode | from_json).entries[0].key
+                    == 'test-inhibitor'
+                fail_msg: >-
+                  Unexpected leapp invocation {{ __test_leapp_calls | to_json }}.
+
+        - name: Test | Scenario 3 - preupgrade without a report fails
+          block:
+            - name: Test | Scenario 3 | Clear the recorded calls
+              ansible.builtin.set_fact:
+                __test_leapp_calls: []
+
+            - name: Test | Scenario 3 | Run run_leapp
+              ansible.builtin.include_role:
+                name: "{{ __test_leapp_mock_role }}"
+                tasks_from: run_leapp.yml
+              vars:
+                __leapp_execution_subcommand: preupgrade
+                __leapp_execution_opts: ""
+                __test_leapp_rc: 1
+                __test_leapp_report_generated: false
+
+            - name: Test | Scenario 3 | Fail if run_leapp unexpectedly passed
+              ansible.builtin.fail:
+                msg: Expected preupgrade without a report to fail.
+          rescue:
+            - name: Test | Scenario 3 | Assert the leapp task failed
+              ansible.builtin.assert:
+                that:
+                  - "'Run leapp preupgrade' in ansible_failed_task.name"
+                  - __test_leapp_calls | length == 1
+                  - __test_leapp_calls[0].rc == 1
+                fail_msg: >-
+                  Expected the leapp task to fail, failed at
+                  {{ ansible_failed_task.name }} with
+                  {{ __test_leapp_calls | to_json }} recorded.
+
+        - name: Test | Scenario 4 - upgrade passes on a zero exit code
+          block:
+            - name: Test | Scenario 4 | Clear the recorded calls
+              ansible.builtin.set_fact:
+                __test_leapp_calls: []
+
+            - name: Test | Scenario 4 | Run run_leapp
+              ansible.builtin.include_role:
+                name: "{{ __test_leapp_mock_role }}"
+                tasks_from: run_leapp.yml
+              vars:
+                __leapp_execution_subcommand: upgrade
+                __leapp_execution_opts: ""
+                __test_leapp_report_generated: false
+
+            - name: Test | Scenario 4 | Assert the leapp invocation
+              ansible.builtin.assert:
+                that:
+                  - __test_leapp_calls | length == 1
+                  - __test_leapp_calls[0].argv == ['upgrade', '--report-schema=1.2.0']
+                  - __test_leapp_calls[0].rc == 0
+                fail_msg: >-
+                  Unexpected leapp invocation {{ __test_leapp_calls | to_json }}.
+
+        - name: Test | Scenario 5 - upgrade fails on a non-zero exit code despite a report
+          block:
+            - name: Test | Scenario 5 | Clear the recorded calls
+              ansible.builtin.set_fact:
+                __test_leapp_calls: []
+
+            - name: Test | Scenario 5 | Run run_leapp
+              ansible.builtin.include_role:
+                name: "{{ __test_leapp_mock_role }}"
+                tasks_from: run_leapp.yml
+              vars:
+                __leapp_execution_subcommand: upgrade
+                __leapp_execution_opts: ""
+                __test_leapp_rc: 1
+
+            - name: Test | Scenario 5 | Fail if run_leapp unexpectedly passed
+              ansible.builtin.fail:
+                msg: Expected upgrade with a non-zero exit code to fail.
+          rescue:
+            - name: Test | Scenario 5 | Assert the leapp task failed
+              ansible.builtin.assert:
+                that:
+                  - "'Run leapp upgrade' in ansible_failed_task.name"
+                  - __test_leapp_calls | length == 1
+                  - __test_leapp_calls[0].rc == 1
+                fail_msg: >-
+                  Expected the leapp task to fail, failed at
+                  {{ ansible_failed_task.name }} with
+                  {{ __test_leapp_calls | to_json }} recorded.
+
+        - name: Test | Scenario 6 - preupgrade gets the target os and version
+          block:
+            - name: Test | Scenario 6 | Clear the recorded calls
+              ansible.builtin.set_fact:
+                __test_leapp_calls: []
+
+            - name: Test | Scenario 6 | Run run_leapp
+              ansible.builtin.include_role:
+                name: "{{ __test_leapp_mock_role }}"
+                tasks_from: run_leapp.yml
+              vars:
+                __leapp_execution_subcommand: preupgrade
+                __leapp_execution_opts: ""
+                leapp_target_os: rhel
+                leapp_target_version: "10.3"
+
+            - name: Test | Scenario 6 | Assert the leapp invocation
+              ansible.builtin.assert:
+                that:
+                  - __test_leapp_calls | length == 1
+                  - __test_leapp_calls[0].argv
+                    == ['preupgrade', '--report-schema=1.2.0', '--target-os', 'rhel', '--target', '10.3']
+                fail_msg: >-
+                  Unexpected leapp invocation {{ __test_leapp_calls | to_json }}.
+
+        - name: Test | Scenario 7 - target values are quoted for the shell
+          block:
+            - name: Test | Scenario 7 | Clear the recorded calls
+              ansible.builtin.set_fact:
+                __test_leapp_calls: []
+
+            - name: Test | Scenario 7 | Run run_leapp
+              ansible.builtin.include_role:
+                name: "{{ __test_leapp_mock_role }}"
+                tasks_from: run_leapp.yml
+              vars:
+                __leapp_execution_subcommand: preupgrade
+                __leapp_execution_opts: ""
+                leapp_target_os: rhel; echo injected
+                leapp_target_version: 10.3 extra
+
+            - name: Test | Scenario 7 | Assert each value arrived as a single argument
+              ansible.builtin.assert:
+                that:
+                  - __test_leapp_calls | length == 1
+                  - __test_leapp_calls[0].argv
+                    == ['preupgrade', '--report-schema=1.2.0', '--target-os', 'rhel; echo injected',
+                        '--target', '10.3 extra']
+                fail_msg: >-
+                  Unexpected leapp invocation {{ __test_leapp_calls | to_json }}.
+      always:
+        - name: Cleanup | Remove the log and reports directory
+          ansible.builtin.file:
+            path: "{{ __test_dir.path }}"
+            state: absent
+          when: __test_dir.path is defined
+          tags: tests::cleanup
+...

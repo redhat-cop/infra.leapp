@@ -1,0 +1,50 @@
+# Run leapp preupgrade or leapp upgrade.
+# Inputs:
+# - __leapp_execution_subcommand - REQUIRED - "preupgrade" or "upgrade"
+# - __leapp_execution_opts - REQUIRED - leapp options from the calling role
+# - __leapp_log_file - REQUIRED - set in the calling role's vars; the leapp
+#   output is appended to it
+# - __leapp_execution_command - OPTIONAL - test seam, the command run as
+#   leapp, defaults to leapp
+# Outputs:
+# - __leapp_execution_result - result of the leapp command
+---
+- name: run_leapp | Ensure ansible_facts used by role
+  ansible.builtin.include_tasks: set_facts.yml
+
+- name: run_leapp | Run leapp {{ __leapp_execution_subcommand }}
+  ansible.builtin.shell: >
+    set -o pipefail;
+    export PATH={{ leapp_os_path }};
+    ulimit -n 16384;
+    {{ __leapp_execution_command }} {{ __leapp_execution_subcommand }} --report-schema=1.2.0
+    {{ __leapp_execution_opts }}
+    {{ __leapp_enable_repos_args }}
+    {{ __leapp_target_os_arg }} {{ __leapp_target_version_arg }}
+    2>&1 | tee -a {{ __leapp_log_file }}
+  vars:
+    # Leapp CLI flags for the target os and version, with the values quoted
+    # for the shell. Each is empty when the variable is not set. The
+    # validate_target_vars.yml checks the values before any run.
+    __leapp_target_os_arg: "{{ ('--target-os ' ~ (leapp_target_os | quote))
+      if leapp_target_os | d('') | string | length > 0 else '' }}"
+    __leapp_target_version_arg: "{{ ('--target ' ~ (leapp_target_version | d('') | string | quote))
+      if leapp_target_version | d('') | string | length > 0 else '' }}"
+  environment: "{{ leapp_env_vars }}"
+  args:
+    executable: /bin/bash
+  async: "{{ leapp_async_timeout_maximum | int }}"
+  poll: "{{ leapp_async_poll_interval | int }}"
+  changed_when: true
+  register: __leapp_execution_result
+  # leapp preupgrade exits non-zero when it finds inhibitors, but still
+  # generates the report, so only a missing report fails it. leapp upgrade
+  # fails on a non-zero exit code. Express this with and/or only: conditionals
+  # are evaluated inside a Jinja "{% if %}" block, whose grammar rejects
+  # inline if/else expressions (ansible-core 2.14, Jinja 3.1).
+  failed_when: >-
+    (__leapp_execution_subcommand == 'preupgrade'
+     and 'report has been generated' not in __leapp_execution_result.stdout | default(''))
+    or (__leapp_execution_subcommand != 'preupgrade'
+        and __leapp_execution_result.rc | default(1) != 0)
+...
