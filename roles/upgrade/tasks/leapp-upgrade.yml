@@ -15,6 +15,24 @@
       leapp_check_analysis_results variable to false.
   when: leapp_check_analysis_results
 
+# The source repositories go first, so the public repositories setup sees
+# what they provide and only falls back to Red Hat's public repositories for
+# what they do not.
+- name: leapp-upgrade | Include custom_local_repos for local_repos_pre_leapp
+  vars:
+    __repos: "{{ leapp_local_repos_pre }}"
+  ansible.builtin.include_role:
+    name: infra.leapp.common
+    tasks_from: custom_local_repos
+  when: leapp_upgrade_type == "custom"
+
+- name: leapp-upgrade | Include tasks for the Red Hat public repositories setup
+  ansible.builtin.include_role:
+    name: infra.leapp.common
+    tasks_from: setup-rhel-public-repos.yml
+  vars:
+    __leapp_client_tools_allowed: "{{ __leapp_upgrade_rhsm_register | bool }}"
+
 - name: leapp-upgrade | Register with activation key
   ansible.builtin.include_role:
     name: infra.leapp.common

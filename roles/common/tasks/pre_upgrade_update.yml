@@ -10,14 +10,6 @@
   ansible.builtin.package_facts:
   when: ansible_facts['packages'] is not defined
 
-- name: pre_upgrade_update | Include custom_local_repos for local_repos_pre_leapp
-  vars:
-    __repos: "{{ leapp_local_repos_pre }}"
-  ansible.builtin.include_role:
-    name: infra.leapp.common
-    tasks_from: custom_local_repos
-  when: leapp_upgrade_type == "custom"
-
 - name: pre_upgrade_update | Check whether a repository provides the leapp packages
   ansible.builtin.package:
     name: "{{ __leapp_packages }}"

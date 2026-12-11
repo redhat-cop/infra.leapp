@@ -10,7 +10,6 @@
   hosts: all
   gather_facts: false
   vars:
-    leapp_upgrade_type: cdn
     __leapp_pre_upgrade_update: false
 
     # A leapp-upgrade family package no repository provides, so the

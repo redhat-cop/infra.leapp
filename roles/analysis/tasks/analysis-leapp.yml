@@ -1,6 +1,25 @@
 ---
 - name: analysis-leapp | Perform preupgrade analysis and collect logs
   block:
+    # The source repositories go first, so the public repositories setup
+    # sees what they provide and only falls back to Red Hat's public
+    # repositories for what they do not.
+    - name: analysis-leapp | Include custom_local_repos for local_repos_pre_leapp
+      vars:
+        __repos: "{{ leapp_local_repos_pre }}"
+      ansible.builtin.include_role:
+        name: infra.leapp.common
+        tasks_from: custom_local_repos
+      when: leapp_upgrade_type == "custom"
+
+    - name: analysis-leapp | Include tasks for the Red Hat public repositories setup
+      ansible.builtin.include_role:
+        name: infra.leapp.common
+        tasks_from: setup-rhel-public-repos.yml
+      vars:
+        __leapp_client_tools_allowed: "{{ leapp_analysis_allow_rhsm_changes | bool
+          and __leapp_analysis_rhsm_register | bool }}"
+
     - name: analysis-leapp | Register with activation key
       ansible.builtin.include_role:
         name: infra.leapp.common
