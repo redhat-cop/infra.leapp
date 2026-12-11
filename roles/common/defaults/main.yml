@@ -6,6 +6,8 @@ leapp_secure_logging: true
 
 # Role that registers the host with RHSM (test seam: point it at a mock role).
 __leapp_rhsm_role: "{{ leapp_system_roles_collection }}.rhc"
+# Command run as leapp by run_leapp.yml (test seam: point it at a mock).
+__leapp_execution_command: leapp
 # Package installed before registering (test seam: point it at a package the
 # test can install).
 __leapp_rhsm_client_package: subscription-manager
