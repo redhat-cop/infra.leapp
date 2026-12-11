@@ -1,0 +1,191 @@
+---
+# Tests that the analysis role rejects invalid RHSM registration inputs
+# before anything runs on the host. The input checks in common's
+# check_rhsm.yml and the analysis allow-gate are the first tasks of the
+# role, so every scenario runs the full role and must fail there, before
+# facts are gathered or files are created: no mocks are needed and the
+# host is left unchanged.
+- name: Test analysis RHSM input rejections
+  hosts: all
+  become: true
+  tasks:
+    - name: Test | Scenario 1 - a cdn organization without an activation key
+      block:
+        - name: Test | Scenario 1 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_cdn_organization: test-org
+
+        - name: Test | Scenario 1 | Fail if the role unexpectedly passed the checks
+          ansible.builtin.fail:
+            msg: Expected the analysis role to reject an organization without an activation key.
+      rescue:
+        - name: Test | Scenario 1 | Assert the partial pair was rejected
+          ansible.builtin.assert:
+            that:
+              - "'Require both an organization and an activation key' in ansible_failed_task.name"
+              - "'leapp_cdn_organization' in ansible_failed_result.msg"
+            fail_msg: >-
+              Expected the partial cdn pair to fail the input check, failed
+              at {{ ansible_failed_task.name }} with {{ ansible_failed_result.msg | default('') }}.
+
+    - name: Test | Scenario 2 - a cdn activation key without an organization
+      block:
+        - name: Test | Scenario 2 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_cdn_activation_key: test-key
+
+        - name: Test | Scenario 2 | Fail if the role unexpectedly passed the checks
+          ansible.builtin.fail:
+            msg: Expected the analysis role to reject an activation key without an organization.
+      rescue:
+        - name: Test | Scenario 2 | Assert the partial pair was rejected
+          ansible.builtin.assert:
+            that:
+              - "'Require both an organization and an activation key' in ansible_failed_task.name"
+              - "'leapp_cdn_organization' in ansible_failed_result.msg"
+            fail_msg: >-
+              Expected the partial cdn pair to fail the input check, failed
+              at {{ ansible_failed_task.name }} with {{ ansible_failed_result.msg | default('') }}.
+
+    - name: Test | Scenario 3 - a satellite organization without an activation key
+      block:
+        - name: Test | Scenario 3 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_upgrade_type: satellite
+            leapp_satellite_organization: test-org
+
+        - name: Test | Scenario 3 | Fail if the role unexpectedly passed the checks
+          ansible.builtin.fail:
+            msg: Expected the analysis role to reject a satellite organization without an activation key.
+      rescue:
+        - name: Test | Scenario 3 | Assert the partial pair was rejected
+          ansible.builtin.assert:
+            that:
+              - "'Require both an organization and an activation key' in ansible_failed_task.name"
+              - "'leapp_satellite_organization' in ansible_failed_result.msg"
+            fail_msg: >-
+              Expected the partial satellite pair to fail the input check,
+              failed at {{ ansible_failed_task.name }} with {{ ansible_failed_result.msg | default('') }}.
+
+    - name: Test | Scenario 4 - activation keys combined with --no-rhsm
+      block:
+        - name: Test | Scenario 4 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_cdn_organization: test-org
+            leapp_cdn_activation_key: test-key
+            leapp_preupg_opts: "--no-rhsm"
+
+        - name: Test | Scenario 4 | Fail if the role unexpectedly passed the checks
+          ansible.builtin.fail:
+            msg: Expected the analysis role to reject activation keys combined with --no-rhsm.
+      rescue:
+        - name: Test | Scenario 4 | Assert the combination was rejected
+          ansible.builtin.assert:
+            that:
+              - "'Refuse registration when Leapp does not use RHSM' in ansible_failed_task.name"
+              - "'make Leapp skip RHSM' in ansible_failed_result.msg"
+            fail_msg: >-
+              Expected keys with --no-rhsm to fail the input check, failed
+              at {{ ansible_failed_task.name }} with {{ ansible_failed_result.msg | default('') }}.
+
+    - name: Test | Scenario 5 - activation keys combined with LEAPP_NO_RHSM=1
+      block:
+        - name: Test | Scenario 5 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_cdn_organization: test-org
+            leapp_cdn_activation_key: test-key
+            leapp_env_vars:
+              LEAPP_NO_RHSM: "1"
+
+        - name: Test | Scenario 5 | Fail if the role unexpectedly passed the checks
+          ansible.builtin.fail:
+            msg: Expected the analysis role to reject activation keys combined with LEAPP_NO_RHSM=1.
+      rescue:
+        - name: Test | Scenario 5 | Assert the combination was rejected
+          ansible.builtin.assert:
+            that:
+              - "'Refuse registration when Leapp does not use RHSM' in ansible_failed_task.name"
+              - "'make Leapp skip RHSM' in ansible_failed_result.msg"
+            fail_msg: >-
+              Expected keys with LEAPP_NO_RHSM=1 to fail the input check,
+              failed at {{ ansible_failed_task.name }} with {{ ansible_failed_result.msg | default('') }}.
+
+    - name: Test | Scenario 6 - registration during analysis without the opt-in
+      block:
+        - name: Test | Scenario 6 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_cdn_organization: test-org
+            leapp_cdn_activation_key: test-key
+
+        - name: Test | Scenario 6 | Fail if the role unexpectedly passed the checks
+          ansible.builtin.fail:
+            msg: Expected the analysis role to refuse registration without leapp_analysis_allow_rhsm_changes.
+      rescue:
+        - name: Test | Scenario 6 | Assert the registration was refused
+          ansible.builtin.assert:
+            that:
+              - "'allowed to change RHSM registration' in ansible_failed_task.name"
+              - "'leapp_analysis_allow_rhsm_changes' in ansible_failed_result.msg"
+            fail_msg: >-
+              Expected registration without the opt-in to fail the allow
+              gate, failed at {{ ansible_failed_task.name }} with {{ ansible_failed_result.msg | default('') }}.
+
+    - name: Test | Scenario 7 - a satellite post-analysis key without the opt-in
+      block:
+        - name: Test | Scenario 7 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_upgrade_type: satellite
+            leapp_satellite_organization: test-org
+            leapp_satellite_activation_key_post_analysis: test-post-key
+
+        - name: Test | Scenario 7 | Fail if the role unexpectedly passed the checks
+          ansible.builtin.fail:
+            msg: Expected the analysis role to refuse the post-analysis re-registration without leapp_analysis_allow_rhsm_changes.
+      rescue:
+        - name: Test | Scenario 7 | Assert the re-registration was refused
+          ansible.builtin.assert:
+            that:
+              - "'allowed to change RHSM registration' in ansible_failed_task.name"
+              - "'leapp_analysis_allow_rhsm_changes' in ansible_failed_result.msg"
+            fail_msg: >-
+              Expected the post-analysis re-registration without the opt-in
+              to fail the allow gate, failed at {{ ansible_failed_task.name }}
+              with {{ ansible_failed_result.msg | default('') }}.
+
+    - name: Test | Scenario 8 - activation keys combined with a quoted --no-rhsm
+      block:
+        - name: Test | Scenario 8 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_cdn_organization: test-org
+            leapp_cdn_activation_key: test-key
+            leapp_preupg_opts: "--debug '--no-rhsm'"
+
+        - name: Test | Scenario 8 | Fail if the role unexpectedly passed the checks
+          ansible.builtin.fail:
+            msg: Expected the analysis role to reject activation keys combined with a quoted --no-rhsm.
+      rescue:
+        - name: Test | Scenario 8 | Assert the combination was rejected
+          ansible.builtin.assert:
+            that:
+              - "'Refuse registration when Leapp does not use RHSM' in ansible_failed_task.name"
+              - "'make Leapp skip RHSM' in ansible_failed_result.msg"
+            fail_msg: >-
+              Expected keys with a quoted --no-rhsm to fail the input check,
+              failed at {{ ansible_failed_task.name }} with {{ ansible_failed_result.msg | default('') }}.
+...

@@ -21,13 +21,35 @@ The role also generates a `remediate.yml` playbook that you can use to run remed
 | Name                      | Type   | Default value | Description |
 |---------------------------|--------|---------------|-------------|
 | leapp_upgrade_type        | String | "cdn"         | Set to "cdn" for hosts registered with Red Hat CDN, "rhui" for hosts using rhui repos, "satellite" for hosts registered to Satellite, and "custom" for custom repos. |
+| leapp_analysis_allow_rhsm_changes | Boolean | false | Allow analysis to change the host's RHSM setup, such as registering it with activation keys or installing subscription-manager. Does not affect the `upgrade` role. |
 | leapp_pre_upgrade_update  | bool   | false         | Whether to make the role clear the versionlock list, update all packages and optionally reboot if any packages were updated. This can be destructive and cause downtime. |
 | leapp_reboot_timeout      | Int    | 7200          | Integer for maximum seconds to wait for reboot to complete. |
 | leapp_post_reboot_delay   | Int    | 120           | Integer to pass to the reboot post_reboot_delay option. |
 
+## RHSM registration
+
+For the "cdn" and "satellite" upgrade types, Leapp uses Red Hat Subscription Management (RHSM), and the host is expected to be registered already. Optionally, the role can register it with an organization and activation key:
+
+- Set both the organization and an activation key for the selected upgrade type, or neither. Setting only one fails before the role changes the host.
+- Registering during analysis requires `leapp_analysis_allow_rhsm_changes: true`, which allows registration and installation of subscription-manager if not present.
+- Activation keys cannot be combined with `--no-rhsm` in `leapp_preupg_opts` or `LEAPP_NO_RHSM=1` in `leapp_env_vars`.
+
+With activation keys, the role installs `subscription-manager` if it is missing, then registers the host again, replacing its current registration, using the `rhc` system role. The registration uses the RHSM server configured on the host, so make sure it points to the intended service, Red Hat CDN or your Satellite. The `rhc` role also registers the host with Red Hat Insights.
+
+When the `subscription-manager` is installed by this collection and you are using a Satellite content source, it needs to be pointed to your Satellite. Set the `rhc` role's own variables in your playbook or inventory, such as `rhc_server`, `rhc_baseurl` and `rhc_repo_ca_cert_src`. They are passed to the `rhc` role when this role registers the host. `rhc_state`, `rhc_organization` and `rhc_auth` are always set by this role from the organization and activation key variables. See the `rhc` role [documentation](https://github.com/linux-system-roles/rhc#role-variables) for the available variables.
+
+## CDN variables
+
+These variables are **optional**. Leave them empty to use the host's existing registration with Red Hat CDN. These take effect only when `leapp_upgrade_type` is set to `cdn`.
+
+| Name                     | Type   | Default value | Description |
+|--------------------------|--------|---------------|-------------|
+| leapp_cdn_organization   | String | ""            | Organization ID to register with Red Hat CDN. |
+| leapp_cdn_activation_key | String | ""            | Activation key to register with Red Hat CDN. |
+
 ## Satellite variables
 
-Activation keys provide a method to identify content views available from Red Hat Satellite. To do in-place upgrades using Satellite, both the current RHEL version and the next RHEL version repositories must be available. These variables are **optional** — if `leapp_satellite_organization` and `leapp_satellite_activation_key` are left empty (the default), the satellite registration is skipped and the system is expected to already be registered to the correct content view for the upgrade. If both variables are provided, the collection will register the system using the specified activation key. In case the system uses a different content view than the one used for the upgrade, one can specify the `leapp_satellite_activation_key_post_analysis` in order to register to it after the analysis concludes, leaving the system in its original state. If not specified, the system will remain registered to the `leapp_satellite_activation_key` used during the analysis. The post-analysis registration is also skipped if the organization or post-analysis activation key is empty.
+Activation keys provide a method to identify content views available from Red Hat Satellite. To do in-place upgrades using Satellite, both the current RHEL version and the next RHEL version repositories must be available. These variables are **optional** — if `leapp_satellite_organization` and `leapp_satellite_activation_key` are left empty (the default), the satellite registration is skipped and the system is expected to already be registered to the correct content view for the upgrade. Registering during analysis requires `leapp_analysis_allow_rhsm_changes: true`, otherwise the role fails before it changes the host. If both variables are provided and analysis is allowed to change RHSM, the collection will register the system using the specified activation key. In case the system uses a different content view than the one used for the upgrade, one can specify the `leapp_satellite_activation_key_post_analysis` in order to register to it after the analysis concludes, leaving the system in its original state. If not specified, the system will remain registered to the `leapp_satellite_activation_key` used during the analysis. The post-analysis registration is also skipped if the organization or post-analysis activation key is empty.
 
 | Name                                         | Type   | Default value                  | Description |
 |----------------------------------------------|--------|--------------------------------|-------------|

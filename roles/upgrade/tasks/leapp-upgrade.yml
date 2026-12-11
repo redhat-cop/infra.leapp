@@ -15,6 +15,15 @@
       leapp_check_analysis_results variable to false.
   when: leapp_check_analysis_results
 
+- name: leapp-upgrade | Register with activation key
+  ansible.builtin.include_role:
+    name: infra.leapp.common
+    tasks_from: register-rhsm.yml
+  vars:
+    __leapp_register_organization: "{{ __leapp_rhsm_organization }}"
+    __leapp_register_activation_key: "{{ __leapp_rhsm_activation_key }}"
+  when: __leapp_upgrade_rhsm_register | bool
+
 - name: leapp-upgrade | Include pre_upgrade_update.yml
   ansible.builtin.include_role:
     name: infra.leapp.common
@@ -50,20 +59,12 @@
 - name: leapp-upgrade | Block to rescue leapp failures to collect errors
   block:
     - name: leapp-upgrade | Start Leapp OS upgrade
-      ansible.builtin.shell: >
-        set -o pipefail;
-        export PATH={{ leapp_os_path }};
-        ulimit -n 16384;
-        leapp upgrade --report-schema=1.2.0
-        {{ leapp_upgrade_opts }}
-        {{ __leapp_enable_repos_args }}
-        2>&1 | tee -a {{ __leapp_log_file }}
-      environment: "{{ leapp_env_vars }}"
-      args:
-        executable: /bin/bash
-      async: "{{ leapp_async_timeout_maximum | int }}"
-      poll: "{{ leapp_async_poll_interval | int }}"
-      changed_when: true
+      ansible.builtin.include_role:
+        name: "{{ __leapp_execution_role }}"
+        tasks_from: run_leapp.yml
+      vars:
+        __leapp_execution_subcommand: upgrade
+        __leapp_execution_opts: "{{ leapp_upgrade_opts }}"
   rescue:
     - name: leapp-upgrade | Run parse_leapp_report to check for inhibitors and errors
       ansible.builtin.include_role:

@@ -1,0 +1,179 @@
+---
+# Tests the full analysis flow with both leapp and rhc mocked
+# (tests/roles/leapp_mocked and tests/roles/rhc_mocked), so it runs on any
+# RHEL 7 or later host without leapp installed or a registration (RHEL 6
+# uses the preupg flow, which the mocks do not cover): the role registers
+# with the mocked rhc role, executes the mocked leapp, parses the mocked
+# report, and fetches the reports to the controller. Nothing is installed
+# (the leapp package list is empty and the rhsm client is the installed
+# bash), and the rpm query, the facts, and the reports are redirected
+# through test seams.
+- name: Test the analysis full run with mocked leapp and rhc
+  hosts: all
+  become: true
+  vars:
+    leapp_secure_logging: true
+    leapp_analysis_allow_rhsm_changes: true
+    leapp_pre_upgrade_update: false
+    leapp_preupg_opts: "--debug"
+    __leapp_packages: []
+    __leapp_rhsm_role: "{{ playbook_dir }}/../../../tests/roles/rhc_mocked"
+    __leapp_rhsm_client_package: bash
+    __leapp_execution_role: "{{ playbook_dir }}/../../../tests/roles/leapp_mocked"
+  tasks:
+    - name: Test | End on hosts the mocked flow does not cover
+      ansible.builtin.meta: end_host
+      when: ansible_facts['distribution_major_version'] | int < 7
+
+    - name: Test | Prepare the controller workdir and the host facts dir
+      block:
+        - name: Test | Create the controller workdir
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: workdir_controller
+          delegate_to: localhost
+          become: false
+          register: __test_workdir_controller
+
+        - name: Test | Create the host facts and reports dir
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: leapp_facts
+          register: __test_facts_dir
+
+        - name: Test | Redirect the role to the prepared directories
+          ansible.builtin.set_fact:
+            leapp_workdir_controller: "{{ __test_workdir_controller.path }}"
+            __leapp_facts_dir: "{{ __test_facts_dir.path }}"
+            __leapp_reports_dir: "{{ __test_facts_dir.path }}"
+            __leapp_non_rhel_packages: []
+
+    - name: Test | Scenario 1 - a cdn analysis registers, runs leapp, and fetches the reports
+      block:
+        - name: Test | Scenario 1 | Clear the recorded calls
+          ansible.builtin.set_fact:
+            __test_rhc_calls: []
+            __test_leapp_calls: []
+
+        - name: Test | Scenario 1 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_cdn_organization: test-org
+            leapp_cdn_activation_key: test-key
+
+        - name: Test | Scenario 1 | Assert the registration request
+          ansible.builtin.assert:
+            that:
+              - __test_rhc_calls | length == 1
+              - __test_rhc_calls[0].state == 'reconnect'
+              - __test_rhc_calls[0].organization == 'test-org'
+              - __test_rhc_calls[0].activation_keys == ['test-key']
+              - __test_rhc_calls[0].server == {}
+              - __test_rhc_calls[0].baseurl == ''
+              - __test_rhc_calls[0].repo_ca_cert_src == ''
+            fail_msg: >-
+              Expected one plain cdn registration request, got
+              {{ __test_rhc_calls | to_json }}.
+
+        - name: Test | Scenario 1 | Assert the leapp invocation
+          ansible.builtin.assert:
+            that:
+              - __test_leapp_calls | length == 1
+              - __test_leapp_calls[0].subcommand == 'preupgrade'
+              - __test_leapp_calls[0].opts == '--debug'
+            fail_msg: >-
+              Expected one preupgrade invocation carrying the role options,
+              got {{ __test_leapp_calls | to_json }}.
+
+        - name: Test | Scenario 1 | Assert the mocked report was parsed
+          ansible.builtin.assert:
+            that:
+              - upgrade_inhibited == false
+              - leapp_inhibitors == []
+            fail_msg: >-
+              Expected the mocked report to parse without inhibitors, got
+              upgrade_inhibited {{ upgrade_inhibited }} and inhibitors
+              {{ leapp_inhibitors | to_json }}.
+
+        - name: Test | Scenario 1 | Check the fetched reports
+          delegate_to: localhost
+          become: false
+          block:
+            # The path mirrors __leapp_reports_controller_dir from the role:
+            # {{ leapp_workdir_controller }}/{{ __leapp_logs_name }}_logs_{{ __leapp_timestamp }}
+            - name: Test | Scenario 1 | Slurp the fetched json report
+              ansible.builtin.slurp:
+                src: "{{ leapp_workdir_controller }}/ansible_leapp_analysis_logs_{{ __leapp_timestamp }}/{{ inventory_hostname }}/leapp-report.json"
+              register: __test_fetched_json
+
+            - name: Test | Scenario 1 | Stat the fetched log file
+              ansible.builtin.stat:
+                path: "{{ leapp_workdir_controller }}/ansible_leapp_analysis_logs_{{ __leapp_timestamp }}/{{ inventory_hostname }}/ansible_leapp_analysis.log"
+              register: __test_fetched_log
+
+            - name: Test | Scenario 1 | Assert the fetched report files
+              vars:
+                __test_fetched_report: "{{ __test_fetched_json.content | b64decode | from_json }}"
+              ansible.builtin.assert:
+                that:
+                  - __test_fetched_report.keys() | list == ['entries']
+                  - __test_fetched_report['entries'] == []
+                  - __test_fetched_log.stat.exists
+
+    - name: Test | Scenario 2 - a satellite analysis restores the original activation key
+      block:
+        - name: Test | Scenario 2 | Clear the recorded calls
+          ansible.builtin.set_fact:
+            __test_rhc_calls: []
+            __test_leapp_calls: []
+
+        - name: Test | Scenario 2 | Run the analysis role
+          ansible.builtin.include_role:
+            name: infra.leapp.analysis
+          vars:
+            leapp_upgrade_type: satellite
+            leapp_satellite_organization: test-org
+            leapp_satellite_activation_key: test-analysis-key
+            leapp_satellite_activation_key_post_analysis: test-original-key
+
+        - name: Test | Scenario 2 | Assert the registration and restore requests
+          ansible.builtin.assert:
+            that:
+              - __test_rhc_calls | length == 2
+              - __test_rhc_calls[0].state == 'reconnect'
+              - __test_rhc_calls[0].organization == 'test-org'
+              - __test_rhc_calls[0].activation_keys == ['test-analysis-key']
+              - __test_rhc_calls[1].state == 'reconnect'
+              - __test_rhc_calls[1].organization == 'test-org'
+              - __test_rhc_calls[1].activation_keys == ['test-original-key']
+            fail_msg: >-
+              Expected the analysis registration followed by the restore with
+              the original activation key, got {{ __test_rhc_calls | to_json }}.
+
+        - name: Test | Scenario 2 | Assert the leapp invocation
+          ansible.builtin.assert:
+            that:
+              - __test_leapp_calls | length == 1
+              - __test_leapp_calls[0].subcommand == 'preupgrade'
+            fail_msg: >-
+              Expected one preupgrade invocation between the registrations,
+              got {{ __test_leapp_calls | to_json }}.
+
+      always:
+        - name: Cleanup | Remove the controller workdir
+          ansible.builtin.file:
+            path: "{{ __test_workdir_controller.path }}"
+            state: absent
+          delegate_to: localhost
+          become: false
+          when: __test_workdir_controller is defined
+          tags: tests::cleanup
+
+        - name: Cleanup | Remove the host facts and reports dir
+          ansible.builtin.file:
+            path: "{{ __test_facts_dir.path }}"
+            state: absent
+          when: __test_facts_dir is defined
+          tags: tests::cleanup
+...

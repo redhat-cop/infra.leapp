@@ -1,0 +1,38 @@
+# Check the RHSM registration inputs before the role changes the host.
+# Inputs, set in the calling role's vars:
+# - __leapp_rhsm_organization - REQUIRED - organization for the selected
+#   upgrade type, empty for types that do not register
+# - __leapp_rhsm_activation_keys - REQUIRED - list of activation keys the role
+#   may register with for the selected upgrade type
+# - __leapp_uses_rhsm - REQUIRED - whether Leapp uses RHSM in this run
+---
+- name: check_rhsm | Ensure ansible_facts used by role
+  ansible.builtin.include_tasks: set_facts.yml
+
+- name: check_rhsm | Check RHSM registration inputs
+  when: leapp_upgrade_type in ['cdn', 'satellite']
+  vars:
+    __leapp_rhsm_organization_set: "{{ __leapp_rhsm_organization | length > 0 }}"
+    __leapp_rhsm_activation_key_set: "{{ __leapp_rhsm_activation_keys | select | list | length > 0 }}"
+  block:
+    - name: check_rhsm | Require both an organization and an activation key, or neither
+      ansible.builtin.assert:
+        that: __leapp_rhsm_organization_set | bool == __leapp_rhsm_activation_key_set | bool
+        fail_msg: >-
+          Set both leapp_{{ leapp_upgrade_type }}_organization and an activation
+          key to register the host, or leave both empty to use the host's
+          existing registration.
+        quiet: true
+
+    - name: check_rhsm | Refuse registration when Leapp does not use RHSM
+      ansible.builtin.assert:
+        that: __leapp_uses_rhsm | bool
+        fail_msg: >-
+          An organization and activation key were supplied, but the Leapp
+          options (--no-rhsm or LEAPP_NO_RHSM=1) make Leapp skip RHSM. Remove
+          either the keys or the option.
+        quiet: true
+      when:
+        - __leapp_rhsm_organization_set | bool
+        - __leapp_rhsm_activation_key_set | bool
+...
