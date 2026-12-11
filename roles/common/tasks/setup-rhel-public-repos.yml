@@ -49,6 +49,7 @@
     - name: setup-rhel-public-repos | Gather the installed packages
       ansible.builtin.package_facts:
       when: ansible_facts['packages'] is not defined
+      no_log: "{{ ansible_verbosity < 3 }}"
 
     - name: setup-rhel-public-repos | Check whether a repository provides the leapp packages
       ansible.builtin.package:
