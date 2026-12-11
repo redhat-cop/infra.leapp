@@ -194,6 +194,57 @@
                   Expected the leapp task to fail, failed at
                   {{ ansible_failed_task.name }} with
                   {{ __test_leapp_calls | to_json }} recorded.
+
+        - name: Test | Scenario 6 - preupgrade gets the target os and version
+          block:
+            - name: Test | Scenario 6 | Clear the recorded calls
+              ansible.builtin.set_fact:
+                __test_leapp_calls: []
+
+            - name: Test | Scenario 6 | Run run_leapp
+              ansible.builtin.include_role:
+                name: "{{ __test_leapp_mock_role }}"
+                tasks_from: run_leapp.yml
+              vars:
+                __leapp_execution_subcommand: preupgrade
+                __leapp_execution_opts: ""
+                leapp_target_os: rhel
+                leapp_target_version: "10.3"
+
+            - name: Test | Scenario 6 | Assert the leapp invocation
+              ansible.builtin.assert:
+                that:
+                  - __test_leapp_calls | length == 1
+                  - __test_leapp_calls[0].argv
+                    == ['preupgrade', '--report-schema=1.2.0', '--target-os', 'rhel', '--target', '10.3']
+                fail_msg: >-
+                  Unexpected leapp invocation {{ __test_leapp_calls | to_json }}.
+
+        - name: Test | Scenario 7 - target values are quoted for the shell
+          block:
+            - name: Test | Scenario 7 | Clear the recorded calls
+              ansible.builtin.set_fact:
+                __test_leapp_calls: []
+
+            - name: Test | Scenario 7 | Run run_leapp
+              ansible.builtin.include_role:
+                name: "{{ __test_leapp_mock_role }}"
+                tasks_from: run_leapp.yml
+              vars:
+                __leapp_execution_subcommand: preupgrade
+                __leapp_execution_opts: ""
+                leapp_target_os: rhel; echo injected
+                leapp_target_version: 10.3 extra
+
+            - name: Test | Scenario 7 | Assert each value arrived as a single argument
+              ansible.builtin.assert:
+                that:
+                  - __test_leapp_calls | length == 1
+                  - __test_leapp_calls[0].argv
+                    == ['preupgrade', '--report-schema=1.2.0', '--target-os', 'rhel; echo injected',
+                        '--target', '10.3 extra']
+                fail_msg: >-
+                  Unexpected leapp invocation {{ __test_leapp_calls | to_json }}.
       always:
         - name: Cleanup | Remove the log and reports directory
           ansible.builtin.file:
