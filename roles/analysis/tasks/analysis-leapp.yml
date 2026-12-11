@@ -18,7 +18,8 @@
         tasks_from: setup-rhel-public-repos.yml
       vars:
         __leapp_client_tools_allowed: "{{ leapp_analysis_allow_rhsm_changes | bool
-          and __leapp_analysis_rhsm_register | bool }}"
+          and (__leapp_analysis_rhsm_register | bool
+          or __leapp_analysis_satellite_register_post_analysis | bool) }}"
 
     - name: analysis-leapp | Register with activation key
       ansible.builtin.include_role:

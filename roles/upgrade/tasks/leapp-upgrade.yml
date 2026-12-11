@@ -31,7 +31,8 @@
     name: infra.leapp.common
     tasks_from: setup-rhel-public-repos.yml
   vars:
-    __leapp_client_tools_allowed: "{{ __leapp_upgrade_rhsm_register | bool }}"
+    __leapp_client_tools_allowed: "{{ __leapp_upgrade_rhsm_register | bool
+      or __leapp_upgrade_satellite_register_post_upgrade | bool }}"
 
 - name: leapp-upgrade | Register with activation key
   ansible.builtin.include_role:
