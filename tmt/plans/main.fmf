@@ -28,7 +28,7 @@ discover:
 
 adjust:
   # File that provides URLs for images and repositories
-  - when: initiator is not defined
+  - when: initiator is not defined or initiator == downstream
     environment-file+:
       - https://<GitLab CEE RedHat instance>/oamg/tests-ansible-collection-leapp/-/raw/main/leapp_coll_env_file.yml
 
