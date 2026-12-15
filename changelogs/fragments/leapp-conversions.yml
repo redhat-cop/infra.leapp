@@ -1,0 +1,9 @@
+---
+minor_changes:
+  - >-
+    analysis, upgrade - add ``leapp_target_os`` and ``leapp_target_version``
+    to pass ``--target-os`` and ``--target`` to leapp, enabling conversions
+    of EL8/EL9 CentOS Stream, AlmaLinux, Rocky Linux and Oracle Linux hosts
+    to RHEL. The variables replace putting the target flags into
+    ``leapp_preupg_opts`` or ``leapp_upgrade_opts`` and are validated before
+    the role changes the host.

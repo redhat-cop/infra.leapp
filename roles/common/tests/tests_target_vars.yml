@@ -1,0 +1,242 @@
+---
+# Tests roles/common/tasks/validate_target_vars.yml.
+#
+# Every scenario stubs the values the task derives from the host through the
+# __leapp_source_* seams and sets leapp_upgrade_type directly, so the test
+# runs on any host without gathering facts or touching it. The rejecting
+# scenarios assert the failure message; the passing ones only require the
+# include to succeed, pinning that valid combinations are not refused. The
+# target arg rendering itself lives in run_leapp.yml and is not asserted
+# here.
+- name: Test validate_target_vars
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Test | Scenario 1 - unset variables on a RHEL source pass the preflight
+      block:
+        - name: Test | Scenario 1 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "9"
+            __leapp_source_distribution: RedHat
+            leapp_upgrade_type: cdn
+            leapp_target_os: ""
+            leapp_target_version: ""
+
+        - name: Test | Scenario 1 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+    - name: Test | Scenario 2 - a target os alone passes
+      block:
+        - name: Test | Scenario 2 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "9"
+            __leapp_source_distribution: CentOS
+            leapp_upgrade_type: cdn
+            leapp_target_os: rhel
+            leapp_target_version: ""
+
+        - name: Test | Scenario 2 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+    - name: Test | Scenario 3 - a target os and version pass
+      block:
+        - name: Test | Scenario 3 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "9"
+            __leapp_source_distribution: CentOS
+            leapp_upgrade_type: cdn
+            leapp_target_os: rhel
+            leapp_target_version: "10.3"
+
+        - name: Test | Scenario 3 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+    - name: Test | Scenario 4 - a version alone on a RHEL source passes
+      block:
+        - name: Test | Scenario 4 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "9"
+            __leapp_source_distribution: RedHat
+            leapp_upgrade_type: cdn
+            leapp_target_os: ""
+            leapp_target_version: "10.3"
+
+        - name: Test | Scenario 4 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+    - name: Test | Scenario 5 - a version alone on a RHEL 7 source passes
+      block:
+        - name: Test | Scenario 5 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "7"
+            __leapp_source_distribution: RedHat
+            leapp_upgrade_type: cdn
+            leapp_target_os: ""
+            leapp_target_version: "8.10"
+
+        - name: Test | Scenario 5 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+    - name: Test | Scenario 6 - a target os on a RHEL 7 source is rejected
+      block:
+        - name: Test | Scenario 6 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "7"
+            __leapp_source_distribution: RedHat
+            leapp_upgrade_type: cdn
+            leapp_target_os: rhel
+            leapp_target_version: ""
+
+        - name: Test | Scenario 6 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+        - name: Test | Scenario 6 | Fail if the check unexpectedly passed
+          ansible.builtin.fail:
+            msg: Expected a target os on a RHEL 7 source to be rejected.
+      rescue:
+        - name: Test | Scenario 6 | Assert the rejection message
+          ansible.builtin.assert:
+            that:
+              - "'not supported' in ansible_failed_result.msg"
+              - "'major version 8' in ansible_failed_result.msg"
+
+    - name: Test | Scenario 7 - a target os on a RHEL 6 source is rejected
+      block:
+        - name: Test | Scenario 7 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "6"
+            __leapp_source_distribution: RedHat
+            leapp_upgrade_type: cdn
+            leapp_target_os: rhel
+            leapp_target_version: ""
+
+        - name: Test | Scenario 7 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+        - name: Test | Scenario 7 | Fail if the check unexpectedly passed
+          ansible.builtin.fail:
+            msg: Expected a target os on a RHEL 6 source to be rejected.
+      rescue:
+        - name: Test | Scenario 7 | Assert the rejection message
+          ansible.builtin.assert:
+            that:
+              - "'not supported' in ansible_failed_result.msg"
+              - "'major version 8' in ansible_failed_result.msg"
+
+    - name: Test | Scenario 8 - an unquoted version is rejected
+      block:
+        - name: Test | Scenario 8 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "9"
+            __leapp_source_distribution: CentOS
+            leapp_upgrade_type: cdn
+            leapp_target_os: rhel
+            leapp_target_version: 10.10
+
+        - name: Test | Scenario 8 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+        - name: Test | Scenario 8 | Fail if the check unexpectedly passed
+          ansible.builtin.fail:
+            msg: Expected an unquoted target version to be rejected.
+      rescue:
+        - name: Test | Scenario 8 | Assert the rejection message
+          ansible.builtin.assert:
+            that: "'must be a string' in ansible_failed_result.msg"
+
+    - name: Test | Scenario 9 - a same-distro target with the custom type passes
+      block:
+        - name: Test | Scenario 9 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "9"
+            __leapp_source_distribution: CentOS
+            leapp_upgrade_type: custom
+            leapp_target_os: centos
+            leapp_target_version: "10"
+
+        - name: Test | Scenario 9 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+    - name: Test | Scenario 10 - an unset target with the custom type on a clone passes
+      block:
+        - name: Test | Scenario 10 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "9"
+            __leapp_source_distribution: CentOS
+            leapp_upgrade_type: custom
+            leapp_target_os: ""
+            leapp_target_version: ""
+
+        - name: Test | Scenario 10 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+    - name: Test | Scenario 11 - a same-distro target with the cdn type is rejected
+      block:
+        - name: Test | Scenario 11 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "9"
+            __leapp_source_distribution: CentOS
+            leapp_upgrade_type: cdn
+            leapp_target_os: centos
+            leapp_target_version: ""
+
+        - name: Test | Scenario 11 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+        - name: Test | Scenario 11 | Fail if the check unexpectedly passed
+          ansible.builtin.fail:
+            msg: Expected a same-distro target with the cdn type to be rejected.
+      rescue:
+        - name: Test | Scenario 11 | Assert the rejection message
+          ansible.builtin.assert:
+            that:
+              - "'RHEL target' in ansible_failed_result.msg"
+              - "'custom' in ansible_failed_result.msg"
+
+    - name: Test | Scenario 12 - an unset target with the cdn type on a clone is rejected
+      block:
+        - name: Test | Scenario 12 | Set the scenario variables
+          ansible.builtin.set_fact:
+            __leapp_source_major_version: "9"
+            __leapp_source_distribution: CentOS
+            leapp_upgrade_type: cdn
+            leapp_target_os: ""
+            leapp_target_version: ""
+
+        - name: Test | Scenario 12 | Run validate_target_vars
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: validate_target_vars.yml
+
+        - name: Test | Scenario 12 | Fail if the check unexpectedly passed
+          ansible.builtin.fail:
+            msg: Expected an unset target with the cdn type on a clone to be rejected.
+      rescue:
+        - name: Test | Scenario 12 | Assert the rejection message
+          ansible.builtin.assert:
+            that:
+              - "'RHEL target' in ansible_failed_result.msg"
+              - "'custom' in ansible_failed_result.msg"
+...

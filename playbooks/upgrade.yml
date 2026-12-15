@@ -16,7 +16,7 @@
     leapp_satellite_activation_key_post_analysis: <activation_key_post_analysis>
 
     # Additional variables that inflience the upgrade execution (see roles/upgrade/README.md)
-    leapp_preupg_opts: --target 9.6
+    leapp_target_version: "9.6"
     leapp_update_grub_to_grub_2: true
     leapp_selinux_mode: permissive
   tasks:

@@ -21,6 +21,13 @@ leapp_upgrade_type: cdn
 
 leapp_preupg_opts: "{{ '--no-rhsm' if leapp_upgrade_type == 'rhui' or leapp_upgrade_type == 'custom' else '' }}"
 
+# Leapp target os and version, passed to leapp as --target-os/--target. Use
+# these variables instead of putting the flags into leapp_preupg_opts.
+# Empty means the leapp defaults: the source distro and its default target
+# version.
+leapp_target_os: ""
+leapp_target_version: ""
+
 # Allow analysis to change the host's RHSM setup, such as registering it with
 # activation keys or installing subscription-manager.
 leapp_analysis_allow_rhsm_changes: false

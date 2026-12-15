@@ -1,0 +1,539 @@
+---
+# Tests roles/common/tasks/setup-rhel-public-repos.yml.
+#
+# The downloads are redirected through the __leapp_public_cdn_repo_* inputs
+# to local files fetched over file://, so the test runs on any host without
+# network access and without touching /etc. Each scenario creates its own
+# temporary destination directory, points the downloads at it and removes it
+# at the end.
+- name: Test setup-rhel-public-repos
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Test | Run the scenarios
+      block:
+        - name: Test | Prepare the local repository file sources
+          block:
+            - name: Test | Create the source directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_src
+              register: __test_src_dir
+
+            - name: Test | Create the fake source files
+              ansible.builtin.copy:
+                content: "{{ item.content }}"
+                dest: "{{ __test_src_dir.path }}/{{ item.name }}"
+                mode: "0644"
+              loop:
+                - name: RPM-GPG-KEY-redhat-release
+                  content: fake redhat gpg key
+                - name: leapp-for-rhel-8.repo
+                  content: fake leapp repo for el8
+                - name: leapp-for-rhel-9.repo
+                  content: fake leapp repo for el9
+                - name: client-tools-for-rhel-8.repo
+                  content: fake client tools repo for el8
+                - name: client-tools-for-rhel-9.repo
+                  content: fake client tools repo for el9
+
+        - name: Test | Scenario 1 - Does setup public cdn repos for CentOS 9
+          block:
+            - name: Test | Scenario 1 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 1 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: CentOS
+                __leapp_source_major_version: "9"
+                leapp_target_os: rhel
+                __leapp_packages:
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: true
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+                ansible_facts:
+                  packages: {}
+
+            - name: Test | Scenario 1 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 1 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 1 | Slurp the downloaded files
+              ansible.builtin.slurp:
+                src: "{{ __test_dst_dir.path }}/{{ item }}"
+              loop:
+                - RPM-GPG-KEY-redhat-release
+                - leapp-for-rhel-9.repo
+                - client-tools-for-rhel-9.repo
+              register: __test_slurped
+
+            - name: Test | Scenario 1 | Assert the file set, contents and modes
+              ansible.builtin.assert:
+                that:
+                  - __test_found.files | map(attribute='path') | map('basename') | list | sort
+                    == ['client-tools-for-rhel-9.repo', 'leapp-for-rhel-9.repo', 'RPM-GPG-KEY-redhat-release']
+                  - __test_found.files | map(attribute='mode') | list
+                    == ['0644', '0644', '0644']
+                  - __test_slurped.results | map(attribute='content') | map('b64decode') | list
+                    == ['fake redhat gpg key', 'fake leapp repo for el9',
+                        'fake client tools repo for el9']
+          always:
+            - name: Test | Scenario 1 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+        - name: Test | Scenario 2 - Does setup public cdn repos for CentOS 8
+          block:
+            - name: Test | Scenario 2 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 2 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: CentOS
+                __leapp_source_major_version: "8"
+                leapp_target_os: rhel
+                __leapp_packages:
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: true
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+                ansible_facts:
+                  packages: {}
+
+            - name: Test | Scenario 2 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 2 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 2 | Slurp the downloaded files
+              ansible.builtin.slurp:
+                src: "{{ __test_dst_dir.path }}/{{ item }}"
+              loop:
+                - RPM-GPG-KEY-redhat-release
+                - leapp-for-rhel-8.repo
+                - client-tools-for-rhel-8.repo
+              register: __test_slurped
+
+            - name: Test | Scenario 2 | Assert the file set and contents
+              ansible.builtin.assert:
+                that:
+                  - __test_found.files | map(attribute='path') | map('basename') | list | sort
+                    == ['client-tools-for-rhel-8.repo', 'leapp-for-rhel-8.repo', 'RPM-GPG-KEY-redhat-release']
+                  - __test_slurped.results | map(attribute='content') | map('b64decode') | list
+                    == ['fake redhat gpg key', 'fake leapp repo for el8',
+                        'fake client tools repo for el8']
+          always:
+            - name: Test | Scenario 2 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+        - name: Test | Scenario 3 - Doesn't setup public cdn repos for RHEL 9
+          block:
+            - name: Test | Scenario 3 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 3 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: RedHat
+                __leapp_source_major_version: "9"
+                leapp_target_os: rhel
+                __leapp_packages:
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: true
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+
+            - name: Test | Scenario 3 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 3 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 3 | Assert nothing was downloaded
+              ansible.builtin.assert:
+                that: __test_found.files | length == 0
+          always:
+            - name: Test | Scenario 3 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+        - name: Test | Scenario 4 - Doesn't setup public cdn repos for RHEL 7
+          block:
+            - name: Test | Scenario 4 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 4 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: RedHat
+                __leapp_source_major_version: "7"
+                leapp_target_os: rhel
+                __leapp_packages:
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: true
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+
+            - name: Test | Scenario 4 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 4 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 4 | Assert nothing was downloaded
+              ansible.builtin.assert:
+                that: __test_found.files | length == 0
+          always:
+            - name: Test | Scenario 4 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+        - name: Test | Scenario 5 - Doesn't setup the leapp repo when leapp is installed
+          block:
+            - name: Test | Scenario 5 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 5 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: CentOS
+                __leapp_source_major_version: "9"
+                leapp_target_os: rhel
+                __leapp_packages:
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: true
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+                ansible_facts:
+                  packages:
+                    leapp-upgrade-nonexistent-pkg:
+                      - name: leapp-upgrade-nonexistent-pkg
+
+            - name: Test | Scenario 5 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 5 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 5 | Assert only the client tools repo and the key were downloaded
+              ansible.builtin.assert:
+                that:
+                  - __test_found.files | map(attribute='path') | map('basename') | list | sort
+                    == ['client-tools-for-rhel-9.repo', 'RPM-GPG-KEY-redhat-release']
+          always:
+            - name: Test | Scenario 5 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+        - name: Test | Scenario 6 - Doesn't setup the client tools repo when subscription-manager is installed
+          block:
+            - name: Test | Scenario 6 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 6 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: CentOS
+                __leapp_source_major_version: "9"
+                leapp_target_os: rhel
+                __leapp_packages:
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: true
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+                ansible_facts:
+                  packages:
+                    subscription-manager:
+                      - name: subscription-manager
+
+            - name: Test | Scenario 6 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 6 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 6 | Assert only the leapp repo and the key were downloaded
+              ansible.builtin.assert:
+                that:
+                  - __test_found.files | map(attribute='path') | map('basename') | list | sort
+                    == ['leapp-for-rhel-9.repo', 'RPM-GPG-KEY-redhat-release']
+          always:
+            - name: Test | Scenario 6 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+        - name: Test | Scenario 7 - Doesn't setup any public cdn repos when both are installed
+          block:
+            - name: Test | Scenario 7 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 7 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: CentOS
+                __leapp_source_major_version: "9"
+                leapp_target_os: rhel
+                __leapp_packages:
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: true
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+                ansible_facts:
+                  packages:
+                    leapp-upgrade-nonexistent-pkg:
+                      - name: leapp-upgrade-nonexistent-pkg
+                    subscription-manager:
+                      - name: subscription-manager
+
+            - name: Test | Scenario 7 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 7 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 7 | Assert nothing was downloaded
+              ansible.builtin.assert:
+                that: __test_found.files | length == 0
+          always:
+            - name: Test | Scenario 7 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+        - name: Test | Scenario 8 - Doesn't setup any public cdn reposwhen the target os is the same as source distro
+          block:
+            - name: Test | Scenario 8 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 8 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: CentOS
+                __leapp_source_major_version: "9"
+                leapp_target_os: ""
+                __leapp_packages:
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: true
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+
+            - name: Test | Scenario 8 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 8 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 8 | Assert nothing was downloaded
+              ansible.builtin.assert:
+                that: __test_found.files | length == 0
+          always:
+            - name: Test | Scenario 8 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+        - name: Test | Scenario 9 - Doesn't setup the leapp repo when a repository provides leapp
+          block:
+            - name: Test | Scenario 9 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 9 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: CentOS
+                __leapp_source_major_version: "9"
+                leapp_target_os: rhel
+                # bash is expected to be available on the test host, so the leapp
+                # availability probe succeeds.
+                __leapp_packages:
+                  - bash
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: true
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+                ansible_facts:
+                  packages: {}
+
+            - name: Test | Scenario 9 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 9 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 9 | Assert only the client tools repo and the key were downloaded
+              ansible.builtin.assert:
+                that:
+                  - __test_found.files | map(attribute='path') | map('basename') | list | sort
+                    == ['client-tools-for-rhel-9.repo', 'RPM-GPG-KEY-redhat-release']
+          always:
+            - name: Test | Scenario 9 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+        - name: Test | Scenario 10 - Doesn't setup the client tools repo when it is not allowed
+          block:
+            - name: Test | Scenario 10 | Create the destination directory
+              ansible.builtin.tempfile:
+                state: directory
+                prefix: rhel_public_repos_dst
+              register: __test_dst_dir
+
+            - name: Test | Scenario 10 | Set the scenario variables
+              ansible.builtin.set_fact:
+                __leapp_source_distribution: CentOS
+                __leapp_source_major_version: "9"
+                leapp_target_os: rhel
+                __leapp_packages:
+                  - leapp-upgrade-nonexistent-pkg
+                __leapp_rhsm_client_package: subscription-manager-nonexistent-pkg
+                __leapp_client_tools_allowed: false
+                __leapp_public_cdn_repo_gpgkey_url: "file://{{ __test_src_dir.path }}/RPM-GPG-KEY-redhat-release"
+                __leapp_public_cdn_repo_url: "file://{{ __test_src_dir.path }}"
+                __leapp_public_cdn_repo_dir: "{{ __test_dst_dir.path }}"
+                __leapp_public_cdn_repo_gpgkey_dir: "{{ __test_dst_dir.path }}"
+                ansible_facts:
+                  packages: {}
+
+            - name: Test | Scenario 10 | Run setup-rhel-public-repos
+              ansible.builtin.include_role:
+                name: infra.leapp.common
+                tasks_from: setup-rhel-public-repos.yml
+
+            - name: Test | Scenario 10 | Find the downloaded files
+              ansible.builtin.find:
+                paths: "{{ __test_dst_dir.path }}"
+              register: __test_found
+
+            - name: Test | Scenario 10 | Assert only the leapp repo and the key were downloaded
+              ansible.builtin.assert:
+                that:
+                  - __test_found.files | map(attribute='path') | map('basename') | list | sort
+                    == ['leapp-for-rhel-9.repo', 'RPM-GPG-KEY-redhat-release']
+          always:
+            - name: Test | Scenario 10 | Remove the destination directory
+              ansible.builtin.file:
+                path: "{{ __test_dst_dir.path | d('') }}"
+                state: absent
+              when: __test_dst_dir.path | d('') | length > 0
+              tags: tests::cleanup
+
+      always:
+        - name: Cleanup | Remove the source directory
+          ansible.builtin.file:
+            path: "{{ __test_src_dir.path | d('') }}"
+            state: absent
+          when: __test_src_dir.path | d('') | length > 0
+          tags: tests::cleanup
+...
