@@ -1,0 +1,30 @@
+# Register a RHEL 6 host with RHSM (Red Hat CDN or Satellite) using an
+# activation key. Uses the RHSM server the host is configured for.
+# Inputs:
+# - __leapp_register_organization - the organization to register with (skipped if empty)
+# - __leapp_register_activation_key - the activation key to use for registration (skipped if empty)
+---
+- name: register-rhsm-el6 | Ensure ansible_facts used by role
+  ansible.builtin.include_tasks: set_facts.yml
+
+- name: register-rhsm-el6 | Register with activation key
+  when:
+    - __leapp_register_organization | length > 0
+    - __leapp_register_activation_key | length > 0
+  block:
+    - name: register-rhsm-el6 | Ensure subscription-manager is installed
+      ansible.builtin.package:
+        name: "{{ __leapp_rhsm_client_package }}"
+        state: present
+
+    # Note: RHEL 6 does not support the rhc role - using subscription-manager directly.
+    - name: register-rhsm-el6 | Register with activation key
+      no_log: "{{ leapp_secure_logging }}"
+      ansible.builtin.shell: >
+        export PATH={{ leapp_os_path }};
+        subscription-manager register
+        --org="{{ __leapp_register_organization }}"
+        --activationkey="{{ __leapp_register_activation_key }}"
+        --force
+      changed_when: true
+...

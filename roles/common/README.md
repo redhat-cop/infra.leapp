@@ -14,6 +14,12 @@ Define job_name in the import as seen below.
 
 ## Role variables
 
+### Role variables used by tasks that handle sensitive data
+
+| Name                 | Type    | Default value | Description |
+|----------------------|---------|---------------|-------------|
+| leapp_secure_logging | Boolean | true          | When `true`, tasks that handle sensitive data (such as Satellite credentials) have logging suppressed. Set to `false` to allow logging of these tasks for debugging. |
+
 ### Role variables used with parse_leapp_report.yml
 
 **NOTE:** `leapp_result_filename` is **REQUIRED**.  The other leapp_result_filename* parameters will be derived from it if not explicitly given.

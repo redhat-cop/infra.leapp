@@ -7,14 +7,14 @@
       upgrade support policy, please refer to the following article:
       https://access.redhat.com/articles/7102732.
 
-- name: analysis-preupg-el6 | Register with Satellite activation key
+- name: analysis-preupg-el6 | Register with activation key
   ansible.builtin.include_role:
     name: infra.leapp.common
-    tasks_from: register-satellite-el6.yml
+    tasks_from: register-rhsm-el6.yml
   vars:
-    satellite_organization: "{{ leapp_satellite_organization }}"
-    satellite_activation_key: "{{ leapp_satellite_activation_key }}"
-  when: leapp_upgrade_type == 'satellite'
+    __leapp_register_organization: "{{ __leapp_rhsm_organization }}"
+    __leapp_register_activation_key: "{{ __leapp_rhsm_activation_key }}"
+  when: __leapp_analysis_rhsm_register | bool
 
 - name: analysis-preupg-el6 | Include custom_local_repos for local_repos_pre_leapp
   vars:
@@ -90,13 +90,11 @@
 - name: analysis-preupg-el6 | Restore original Satellite activation key (RHEL 6)
   ansible.builtin.include_role:
     name: infra.leapp.common
-    tasks_from: register-satellite-el6.yml
+    tasks_from: register-rhsm-el6.yml
   vars:
-    satellite_organization: "{{ leapp_satellite_organization }}"
-    satellite_activation_key: "{{ leapp_satellite_activation_key_post_analysis }}"
-  when:
-    - leapp_upgrade_type == 'satellite'
-    - leapp_satellite_activation_key_post_analysis != leapp_satellite_activation_key
+    __leapp_register_organization: "{{ leapp_satellite_organization }}"
+    __leapp_register_activation_key: "{{ leapp_satellite_activation_key_post_analysis }}"
+  when: __leapp_analysis_satellite_register_post_analysis | bool
 
 - name: analysis-preupg-el6 | Include check-results-file.yml
   ansible.builtin.include_tasks: check-results-file.yml

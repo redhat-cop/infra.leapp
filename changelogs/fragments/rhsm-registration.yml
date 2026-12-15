@@ -1,0 +1,21 @@
+---
+minor_changes:
+  - >-
+    analysis, upgrade - add ``leapp_cdn_organization`` and
+    ``leapp_cdn_activation_key`` to register the host with the Red Hat
+    CDN using an activation key, like the existing Satellite pair.
+    ``subscription-manager`` is installed when missing.
+breaking_changes:
+  - >-
+    analysis, upgrade - supplying only one of the organization and the
+    activation key, or activation keys together with ``--no-rhsm`` or
+    ``LEAPP_NO_RHSM=1``, now fails before the role changes the host.
+    Previously the registration was skipped or the keys ignored.
+  - >-
+    analysis - registering the host during analysis, with CDN or Satellite
+    activation keys, now requires ``leapp_analysis_allow_rhsm_changes:
+    true``. Without it the role fails before it changes the host.
+  - >-
+    analysis, upgrade - on RHEL 6, a failed registration with an
+    activation key now stops the role. Previously the error was ignored
+    and the run continued with the host possibly unregistered.

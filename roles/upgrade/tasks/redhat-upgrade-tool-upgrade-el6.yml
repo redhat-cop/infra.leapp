@@ -22,14 +22,14 @@
     msg: "{{ __leapp_preupg_return_codes[preupg.rc].msg }}"
   when: leapp_check_analysis_results
 
-- name: redhat-upgrade-tool-upgrade-el6 | Register with Satellite activation key
+- name: redhat-upgrade-tool-upgrade-el6 | Register with activation key
   ansible.builtin.include_role:
     name: infra.leapp.common
-    tasks_from: register-satellite-el6.yml
+    tasks_from: register-rhsm-el6.yml
   vars:
-    satellite_organization: "{{ leapp_satellite_organization }}"
-    satellite_activation_key: "{{ leapp_satellite_activation_key }}"
-  when: leapp_upgrade_type == 'satellite'
+    __leapp_register_organization: "{{ __leapp_rhsm_organization }}"
+    __leapp_register_activation_key: "{{ __leapp_rhsm_activation_key }}"
+  when: __leapp_upgrade_rhsm_register | bool
 
 - name: redhat-upgrade-tool-upgrade-el6 | Include custom_local_repos for local_repos_post_upgrade
   vars:

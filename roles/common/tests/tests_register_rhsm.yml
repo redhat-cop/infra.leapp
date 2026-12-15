@@ -1,0 +1,170 @@
+---
+# Tests roles/common/tasks/register-rhsm.yml.
+#
+# The rhc system role is replaced with the rhc_mocked role through the
+# __leapp_rhsm_role seam, and subscription-manager with the already installed
+# bash package through __leapp_rhsm_client_package, so the host is never
+# registered and nothing is installed.
+- name: Test register-rhsm
+  hosts: all
+  become: true
+  vars:
+    leapp_secure_logging: true
+    __leapp_rhsm_role: "{{ playbook_dir }}/../../../tests/roles/rhc_mocked"
+    __leapp_rhsm_client_package: bash
+  tasks:
+    - name: Test | Scenario 1 - an organization and key install the client and register
+      block:
+        - name: Test | Scenario 1 | Clear recorded calls
+          ansible.builtin.set_fact:
+            __test_rhc_calls: []
+
+        - name: Test | Scenario 1 | Run register-rhsm
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: register-rhsm.yml
+          vars:
+            __leapp_register_organization: test-org
+            __leapp_register_activation_key: test-key
+
+        - name: Test | Scenario 1 | Assert the registration request
+          ansible.builtin.assert:
+            that:
+              - __test_rhc_calls | length == 1
+              - __test_rhc_calls[0].state == 'reconnect'
+              - __test_rhc_calls[0].organization == 'test-org'
+              - __test_rhc_calls[0].activation_keys == ['test-key']
+              - __test_rhc_calls[0].server == {}
+              - __test_rhc_calls[0].baseurl == ''
+              - __test_rhc_calls[0].repo_ca_cert_src == ''
+            fail_msg: >-
+              Expected one plain registration request, got
+              {{ __test_rhc_calls | to_json }}.
+
+    - name: Test | Scenario 2 - without key or organization nothing runs
+      block:
+        - name: Test | Scenario 2 | Clear recorded calls
+          ansible.builtin.set_fact:
+            __test_rhc_calls: []
+
+        - name: Test | Scenario 2 | Run register-rhsm without an organization
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: register-rhsm.yml
+          vars:
+            __leapp_register_organization: ""
+            __leapp_register_activation_key: test-key
+
+        - name: Test | Scenario 2 | Run register-rhsm without a key
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: register-rhsm.yml
+          vars:
+            __leapp_register_organization: test-org
+            __leapp_register_activation_key: ""
+
+        - name: Test | Scenario 2 | Assert nothing was requested
+          ansible.builtin.assert:
+            that: __test_rhc_calls | length == 0
+            fail_msg: >-
+              Without an organization and a key no registration must be
+              requested, got {{ __test_rhc_calls | to_json }}.
+
+    - name: Test | Scenario 3 - a failed client install stops before registering
+      block:
+        - name: Test | Scenario 3 | Clear recorded calls
+          ansible.builtin.set_fact:
+            __test_rhc_calls: []
+
+        - name: Test | Scenario 3 | Run register-rhsm with a missing package
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: register-rhsm.yml
+          vars:
+            __leapp_register_organization: test-org
+            __leapp_register_activation_key: test-key
+            __leapp_rhsm_client_package: infra-leapp-test-nonexistent-package
+
+        - name: Test | Scenario 3 | Fail if the install unexpectedly succeeded
+          ansible.builtin.fail:
+            msg: Expected the client install to fail, but it did not.
+      rescue:
+        - name: Test | Scenario 3 | Assert the install failed before registering
+          ansible.builtin.assert:
+            that:
+              - "'Ensure subscription-manager is installed' in ansible_failed_task.name"
+              - __test_rhc_calls | length == 0
+            fail_msg: >-
+              Expected the client install to stop the role before
+              registering, failed at {{ ansible_failed_task.name }} with
+              {{ __test_rhc_calls | to_json }} recorded.
+
+    - name: Test | Scenario 4 - a failed registration stops the role
+      block:
+        - name: Test | Scenario 4 | Clear recorded calls
+          ansible.builtin.set_fact:
+            __test_rhc_calls: []
+
+        - name: Test | Scenario 4 | Run register-rhsm with a failing mock
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: register-rhsm.yml
+          vars:
+            __leapp_register_organization: test-org
+            __leapp_register_activation_key: test-key
+            __test_rhc_fail: true
+
+        - name: Test | Scenario 4 | Fail if the registration unexpectedly succeeded
+          ansible.builtin.fail:
+            msg: Expected the mocked registration to fail, but it did not.
+      rescue:
+        - name: Test | Scenario 4 | Assert the registration failure stopped the role
+          ansible.builtin.assert:
+            that:
+              - "'Fail the registration' in ansible_failed_task.name"
+              - __test_rhc_calls | length == 1
+            fail_msg: >-
+              Expected the mocked registration failure to stop the role,
+              failed at {{ ansible_failed_task.name }} with
+              {{ __test_rhc_calls | to_json }} recorded.
+
+- name: Test register-rhsm with rhc pass-through variables
+  hosts: all
+  become: true
+  vars:
+    leapp_secure_logging: true
+    __leapp_rhsm_role: "{{ playbook_dir }}/../../../tests/roles/rhc_mocked"
+    __leapp_rhsm_client_package: bash
+    # rhc role variables set by the user, not by the collection.
+    rhc_server:
+      hostname: satellite.example.com
+      port: 443
+      prefix: /rhsm
+    rhc_baseurl: https://satellite.example.com/pulp/content
+    rhc_repo_ca_cert_src: /tmp/satellite-ca.crt
+  tasks:
+    - name: Test | Scenario 5 - the rhc variables are passed through
+      block:
+        - name: Test | Scenario 5 | Clear recorded calls
+          ansible.builtin.set_fact:
+            __test_rhc_calls: []
+
+        - name: Test | Scenario 5 | Run register-rhsm
+          ansible.builtin.include_role:
+            name: infra.leapp.common
+            tasks_from: register-rhsm.yml
+          vars:
+            __leapp_register_organization: test-org
+            __leapp_register_activation_key: test-key
+
+        - name: Test | Scenario 5 | Assert the registration request carries them
+          ansible.builtin.assert:
+            that:
+              - __test_rhc_calls | length == 1
+              - __test_rhc_calls[0].server == rhc_server
+              - __test_rhc_calls[0].baseurl == rhc_baseurl
+              - __test_rhc_calls[0].repo_ca_cert_src == rhc_repo_ca_cert_src
+            fail_msg: >-
+              Expected the rhc variables to reach the registration request,
+              got {{ __test_rhc_calls | to_json }}.
+...
