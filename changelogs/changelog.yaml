@@ -554,3 +554,35 @@ releases:
     - ci-use-login-eq-systemroller.yml
     - fix-ansible-leapp-log-overwrite.yml
     release_date: '2026-10-23'
+  1.8.0:
+    changes:
+      breaking_changes:
+      - 'analysis - registering the host during analysis, with CDN or Satellite activation
+        keys, now requires ``leapp_analysis_allow_rhsm_changes: true``. Without it
+        the role fails before it changes the host.'
+      - analysis, upgrade - on RHEL 6, a failed registration with an activation key
+        now stops the role. Previously the error was ignored and the run continued
+        with the host possibly unregistered.
+      - analysis, upgrade - supplying only one of the organization and the activation
+        key, or activation keys together with ``--no-rhsm`` or ``LEAPP_NO_RHSM=1``,
+        now fails before the role changes the host. Previously the registration was
+        skipped or the keys ignored.
+      minor_changes:
+      - analysis, upgrade - add ``leapp_cdn_organization`` and ``leapp_cdn_activation_key``
+        to register the host with the Red Hat CDN using an activation key, like the
+        existing Satellite pair. ``subscription-manager`` is installed when missing.
+      - analysis, upgrade - add ``leapp_target_os`` and ``leapp_target_version`` to
+        pass ``--target-os`` and ``--target`` to leapp, enabling conversions of EL8/EL9
+        CentOS Stream, AlmaLinux, Rocky Linux and Oracle Linux hosts to RHEL. The
+        variables replace putting the target flags into ``leapp_preupg_opts`` or ``leapp_upgrade_opts``
+        and are validated before the role changes the host.
+      - analysis, upgrade - when converting CentOS Stream, AlmaLinux, Rocky Linux
+        or Oracle Linux to RHEL, set up Red Hat's public leapp repository and install
+        the leapp packages from it when no other repository provides them, and set
+        up the client tools repository and install ``subscription-manager`` from it
+        only when the run registers the host with an activation key.
+    fragments:
+    - leapp-conversions-public-repos.yml
+    - leapp-conversions.yml
+    - rhsm-registration.yml
+    release_date: '2026-12-16'
