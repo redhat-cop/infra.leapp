@@ -28,7 +28,7 @@
       | first | default('') }}"
   when:
     - not leapp_report_missing | default(false)
-    - ansible_facts['distribution'] == 'RedHat'
+    - __leapp_is_supported_source_distribution
     - ansible_facts['distribution_major_version'] | int == 8
   block:
     - name: leapp_rpms_with_rsa_sha1_detected | End execution of playbook if no entry found in leapp report

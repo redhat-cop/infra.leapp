@@ -66,26 +66,26 @@ leapp_remediation_todo:
 The list of available remediation playbooks with their corresponding inhibitors titles:
 
 - `leapp_cgroups-v1_enabled`
-  - RHEL 9 only
+  - EL 9 sources only
   - **Solves:** cgroups-v1 enabled on the system
 - `leapp_cifs_detected`
   - **Solves:** Use of CIFS detected. Upgrade can't proceed.  CIFS is currently not supported by the inplace upgrade.
 - `leapp_corrupted_grubenv_file`
   - **Solves:** Detected a corrupted grubenv file.
 - `leapp_custom_network_scripts_detected`
-  - RHEL 8 Only
+  - EL 8 sources only
   - **Solves:** custom network-scripts detected. RHEL 9 does not support the legacy network-scripts package that was deprecated in RHEL 8.
 - `leapp_deprecated_sshd_directive`
-  - RHEL 8 Only
+  - EL 8 sources only
   - **Solves:** A deprecated directive in the sshd configuration.
 - `leapp_firewalld_allowzonedrifting`
-  - RHEL 8 Only
+  - EL 8 sources only
   - **Solves:** Firewalld Configuration AllowZoneDrifting Is Unsupported.
 - `leapp_firewalld_unsupported_tftp_client`
-  - RHEL 8 Only
+  - EL 8 sources only
   - **Solves:** Firewalld Service tftp-client Is Unsupported.
 - `leapp_legacy_network_configuration`
-  - RHEL 9 only
+  - EL 9 sources only
   - **Solves:** Legacy network configuration found
 - `leapp_loaded_removed_kernel_drivers`
   - **Solves:** Leapp detected loaded kernel drivers which have been removed in RHEL 8. Upgrade cannot proceed.
@@ -95,16 +95,21 @@ The list of available remediation playbooks with their corresponding inhibitors 
   - **Solves:** Leapp detected missing packages.
 - `leapp_missing_yum_plugins`
   - **Solves:** Required DNF plugins are not being loaded.
+- `leapp_move_usr_directory`
+  - RHEL 6 only
+  - **Solves:** The /usr/ directory is located on a separate partition. The in-place upgrade is not possible.
 - `leapp_multiple_kernels`
   - **Solves:** Multiple kernels installed. **Requires reboot.**
+  - Manages the Red Hat compatible kernel (the `kernel` package) and skips when none is installed.
 - `leapp_newest_kernel_not_in_use`
   - **Solves:** Newest installed kernel not in use. **Requires reboot.**
+  - Manages the Red Hat compatible kernel (the `kernel` package) and skips when none is installed.
 - `leapp_nfs_detected`
   - **Solves:** Use of NFS detected. Upgrade can't proceed.
 - `leapp_non_persistent_partitions`
   - **Solves:** Detected partitions mounted in a non-persistent fashion, preventing a successful in-place upgrade.
 - `leapp_non_standard_openssl_config`
-  - RHEL 8 Only
+  - EL 8 sources only
   - **Solves:** Non-standard configuration of openssl.cnf.
 - `leapp_old_postgresql_data`
   - **Solves:** Old PostgreSQL data found in `/var/lib/pgsql/data`.
@@ -116,15 +121,14 @@ The list of available remediation playbooks with their corresponding inhibitors 
 - `leapp_relative_symlinks`
   - **Solves:** Upgrade requires links in root directory to be relative
 - `leapp_remote_using_root`
-  - RHEL 7 Only
   - **Solves:** Possible problems with remote login using root account
 - `leapp_rpms_with_rsa_sha1_detected`
-  - RHEL 8 Only
+  - EL 8 sources only
   - **Solves:** Detected RPMs with RSA/SHA1 signature.
 - `leapp_unavailable_kde`
   - **Solves:** The installed KDE environment is unavailable on RHEL 8.
 - `leapp_vdo_check_needed`
-  - RHEL 8 Only
+  - EL 8 sources only
   - **Solves:** Cannot perform the VDO check of block devices.
 
 ## Example playbook

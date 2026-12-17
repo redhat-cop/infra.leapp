@@ -1,7 +1,7 @@
 ---
 - name: leapp_non_standard_openssl_config | Adjust openssl.cnf configuration for default_modules
   when:
-    - ansible_facts['distribution'] == 'RedHat'
+    - __leapp_is_supported_source_distribution
     - ansible_facts['distribution_major_version'] | int == 8
   vars:
     openssl_cnf_path: /etc/pki/tls/openssl.cnf
@@ -22,7 +22,7 @@
         - name: leapp_non_standard_openssl_config | Back up openssl.cnf
           ansible.builtin.copy:
             src: "{{ openssl_cnf_path }}"
-            dest: "{{ openssl_cnf_path }}.rhel8-bkup"
+            dest: "{{ openssl_cnf_path }}.{{ ansible_facts['distribution'] }}8-backup"
             remote_src: true
             mode: "0644"
 

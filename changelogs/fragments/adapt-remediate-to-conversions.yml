@@ -1,0 +1,13 @@
+---
+minor_changes:
+  - remediate - Update remediation distribution checks to allow running on convertible source systems.
+  - >-
+    remediate - name the ``leapp_non_standard_openssl_config`` backup after
+    the source distribution, ``openssl.cnf.<distribution>8-backup``,
+    instead of ``openssl.cnf.rhel8-bkup``.
+bugfixes:
+  - >-
+    remediate - the ``leapp_partitions_with_noexec`` remediation includes
+    the storage system role via the configurable
+    ``leapp_system_roles_collection`` variable instead of the hardcoded
+    legacy ``linux-system-roles`` namespace.
