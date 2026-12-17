@@ -1,9 +1,10 @@
 ---
 # tasks file for remediations
-- name: Ensure ansible_facts used by role
+- name: Ensure ansible_facts and common vars used by role
   ansible.builtin.include_role:
     name: infra.leapp.common
     tasks_from: set_facts.yml
+    public: true
   vars:
     __leapp_role_required_facts: "{{ __leapp_remediate_required_facts }}"
     __leapp_role_required_facts_subsets: "{{ __leapp_remediate_required_facts_subsets }}"

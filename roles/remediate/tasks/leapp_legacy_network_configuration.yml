@@ -28,7 +28,7 @@
       if leapp_remediation_matches | length > 0 else {} }}"
   when:
     - not leapp_report_missing | default(false)
-    - ansible_facts['distribution'] == 'RedHat'
+    - __leapp_is_supported_source_distribution
     - ansible_facts['distribution_major_version'] | int == 9
   block:
     - name: leapp_legacy_network_configuration | End remediation if a matching entry was not found in the leapp report

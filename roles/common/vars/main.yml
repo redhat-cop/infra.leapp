@@ -84,6 +84,10 @@ __leapp_distribution_to_target_os:
   Rocky: rocky
   OracleLinux: ol
 
+# True when the distribution is one the collection can upgrade or convert.
+__leapp_is_supported_source_distribution: "{{ ansible_facts['distribution'] in
+  __leapp_distribution_to_target_os }}"
+
 leapp_result_filename: "{{ '/root/preupgrade/result.txt' if ansible_facts['distribution_major_version'] == '6'
   else __leapp_reports_dir ~ '/leapp-report.txt' }}"
 

@@ -8,52 +8,63 @@
 
     - name: leapp_multiple_kernels | Sort kernels by RPM version (newest first)
       ansible.builtin.set_fact:
-        sorted_kernels: "{{ ansible_facts.packages['kernel'] | infra.leapp.rpm_sort | reverse | list }}"
+        sorted_kernels: "{{ ansible_facts.packages['kernel'] | default([]) |
+          infra.leapp.rpm_sort | reverse | list }}"
 
-    - name: leapp_multiple_kernels | Debug sorted kernels
+    - name: leapp_multiple_kernels | Continue when no Red Hat compatible kernel is installed
       ansible.builtin.debug:
-        var: sorted_kernels
+        msg: >-
+          No Red Hat compatible kernel (the kernel package) is installed.
+          Skipping this task.
+      when: sorted_kernels | length == 0
 
-    - name: leapp_multiple_kernels | Set fact for latest kernel version
-      ansible.builtin.set_fact:
-        latest_kernel_version: "{{ sorted_kernels[0].version }}-{{ sorted_kernels[0].release }}.{{ sorted_kernels[0].arch }}"
+    - name: leapp_multiple_kernels | Process remediation
+      when: sorted_kernels | length > 0
+      block:
 
-    # example output: 4.18.0-553.157.1.el8_10.x86_64
-    - name: leapp_multiple_kernels | Check current kernel version
-      ansible.builtin.command: uname -r
-      register: current_kernel
-      changed_when: false
+        - name: leapp_multiple_kernels | Debug sorted kernels
+          ansible.builtin.debug:
+            var: sorted_kernels
 
-    - name: leapp_multiple_kernels | Set default kernel to latest
-      ansible.builtin.command: grubby --set-default /boot/vmlinuz-{{ latest_kernel_version }}
-      when: latest_kernel_version != current_kernel.stdout
-      register: set_default_kernel
-      changed_when: set_default_kernel is success
+        - name: leapp_multiple_kernels | Set fact for latest kernel version
+          ansible.builtin.set_fact:
+            latest_kernel_version: "{{ sorted_kernels[0].version }}-{{ sorted_kernels[0].release }}.{{ sorted_kernels[0].arch }}"
 
-    - name: leapp_multiple_kernels | Run zipl to update s390x boot record
-      ansible.builtin.command: zipl
-      when:
-        - ansible_facts['architecture'] == 's390x'
-        - latest_kernel_version != current_kernel.stdout
-      changed_when: true
+        # example output: 4.18.0-553.157.1.el8_10.x86_64
+        - name: leapp_multiple_kernels | Check current kernel version
+          ansible.builtin.command: uname -r
+          register: current_kernel
+          changed_when: false
 
-    - name: leapp_multiple_kernels | Update-and-reboot | Reboot when updates applied
-      ansible.builtin.reboot:
-        reboot_timeout: "{{ leapp_reboot_timeout }}"
-        post_reboot_delay: "{{ leapp_post_reboot_delay }}"
-      timeout: "{{ leapp_reboot_timeout }}"
-      when: latest_kernel_version != current_kernel.stdout
+        - name: leapp_multiple_kernels | Set default kernel to latest
+          ansible.builtin.command: grubby --set-default /boot/vmlinuz-{{ latest_kernel_version }}
+          when: latest_kernel_version != current_kernel.stdout
+          register: set_default_kernel
+          changed_when: set_default_kernel is success
 
-    # TODO: This is slow.  Instead, use filters/map to construct the list
-    # of package names to remove and pass the list as name:
-    - name: leapp_multiple_kernels | Remove old kernels
-      ansible.builtin.package:
-        name: kernel-core-{{ item.version }}-{{ item.release }}.{{ item.arch }}
-        state: absent
-      loop: "{{ sorted_kernels[1:] }}"
+        - name: leapp_multiple_kernels | Run zipl to update s390x boot record
+          ansible.builtin.command: zipl
+          when:
+            - ansible_facts['architecture'] == 's390x'
+            - latest_kernel_version != current_kernel.stdout
+          changed_when: true
 
-    - name: leapp_multiple_kernels | Print the list of installed kernels
-      ansible.builtin.debug:
-        var: sorted_kernels
+        - name: leapp_multiple_kernels | Update-and-reboot | Reboot when updates applied
+          ansible.builtin.reboot:
+            reboot_timeout: "{{ leapp_reboot_timeout }}"
+            post_reboot_delay: "{{ leapp_post_reboot_delay }}"
+          timeout: "{{ leapp_reboot_timeout }}"
+          when: latest_kernel_version != current_kernel.stdout
 
+        # TODO: This is slow.  Instead, use filters/map to construct the list
+        # of package names to remove and pass the list as name:
+        - name: leapp_multiple_kernels | Remove old kernels
+          ansible.builtin.package:
+            name: kernel-core-{{ item.version }}-{{ item.release }}.{{ item.arch }}
+            state: absent
+          loop: "{{ sorted_kernels[1:] }}"
+
+        - name: leapp_multiple_kernels | Print the list of installed kernels
+          ansible.builtin.debug:
+            var: sorted_kernels
 ...
