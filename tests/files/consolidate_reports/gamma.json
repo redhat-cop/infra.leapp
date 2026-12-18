@@ -1,0 +1,35 @@
+{
+  "leapp_run_id": "00000000-0000-0000-0000-0000000gamma",
+  "entries": [
+    {
+      "title": "cgroups-v1 enabled on the system",
+      "hostname": "gamma.prod.example.com",
+      "severity": "high",
+      "key": "4d9174ec75e27f2713b672d8932a06ebaa84dfb3",
+      "summary": "The system is configured to use cgroups-v1.",
+      "groups": [
+        "inhibitor",
+        "boot"
+      ],
+      "detail": {
+        "remediations": [
+          {
+            "type": "hint",
+            "context": "Remove systemd.unified_cgroup_hierarchy=0 from the kernel command line"
+          }
+        ]
+      }
+    },
+    {
+      "title": "Use of NFS detected. Upgrade can't proceed",
+      "hostname": "gamma.prod.example.com",
+      "severity": "high",
+      "key": "9881b25faceeeaa7a6478bcdac29afd7f6baaaed",
+      "summary": "NFS is mounted and cannot be used during the upgrade.",
+      "groups": [
+        "inhibitor",
+        "filesystem"
+      ]
+    }
+  ]
+}

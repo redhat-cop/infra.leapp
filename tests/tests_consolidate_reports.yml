@@ -1,0 +1,238 @@
+---
+# Integration test for roles/analysis/tasks/consolidate_reports.yml, run against the
+# <host>/leapp-report.json layout built from tests/files/consolidate_reports. No managed nodes
+# are needed. Report parsing and the host statuses are covered by the module unit tests.
+# Does not support --check, because it builds real files.
+- name: Test leapp report consolidation
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    __leapp_fixtures_dir: "{{ playbook_dir }}/files/consolidate_reports"
+    __leapp_consolidated_json_basename: consolidated-analysis.json
+    __leapp_cgroups_key: 4d9174ec75e27f2713b672d8932a06ebaa84dfb3
+    __leapp_nfs_key: 9881b25faceeeaa7a6478bcdac29afd7f6baaaed
+    __leapp_cifs_key: d0e1aa3f7c4fc4450bdcb9a27f47ff464d6af24a
+    __leapp_error_key: c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0
+    __leapp_inhibitors_key_map:
+      4d9174ec75e27f2713b672d8932a06ebaa84dfb3: leapp_cgroups-v1_enabled
+    __leapp_inhibitors_title_map: {}
+    leapp_known_inhibitors:
+      - d0e1aa3f7c4fc4450bdcb9a27f47ff464d6af24a
+    # The play host is the only host expected to have a report
+    __leapp_valid_reports:
+      - {fixture: alpha, host: alpha.example.com}
+      - {fixture: beta, host: beta.example.com}
+      - {fixture: gamma, host: gamma.example.com}
+      - {fixture: delta, host: delta.example.com}
+      - {fixture: epsilon, host: epsilon.example.com}
+      - {fixture: clean, host: "{{ inventory_hostname }}"}
+
+  tasks:
+    - name: Run the consolidation tests
+      block:
+        - name: Create a temporary working directory
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: leapp_consolidate_test
+          register: __leapp_test_workdir
+
+        # ------------------------------------------------------------------
+        # Scenario 1: every fetched report is valid
+        # ------------------------------------------------------------------
+        - name: Scenario 1 | Create the per-host report directories
+          ansible.builtin.file:
+            path: "{{ __leapp_test_workdir.path }}/valid/{{ item }}"
+            state: directory
+            mode: "0755"
+          loop: "{{ __leapp_valid_reports | map(attribute='host') | list }}"
+
+        - name: Scenario 1 | Build the fetched report layout
+          ansible.builtin.copy:
+            src: "{{ __leapp_fixtures_dir }}/{{ item.fixture }}.json"
+            dest: "{{ __leapp_test_workdir.path }}/valid/{{ item.host }}/leapp-report.json"
+            mode: "0644"
+          loop: "{{ __leapp_valid_reports }}"
+
+        - name: Scenario 1 | Consolidate the reports
+          ansible.builtin.include_tasks: ../roles/analysis/tasks/consolidate_reports.yml
+          vars:
+            __leapp_reports_controller_dir: "{{ __leapp_test_workdir.path }}/valid"
+
+        - name: Scenario 1 | Keep the first result for the idempotency check
+          ansible.builtin.set_fact:
+            __leapp_first_run: "{{ __leapp_consolidated_report }}"
+
+        - name: Scenario 1 | Read the generated report
+          ansible.builtin.slurp:
+            src: "{{ __leapp_test_workdir.path }}/valid/{{ __leapp_consolidated_json_basename }}"
+          register: __leapp_valid_output
+
+        - name: Scenario 1 | Assert the consolidated report is complete and correct
+          vars:
+            __json: "{{ __leapp_valid_output.content | b64decode | from_json }}"
+            __cgroups: "{{ __json.findings[__leapp_cgroups_key] }}"
+          ansible.builtin.assert:
+            that:
+              # The module reports full coverage and wrote the file
+              - __leapp_consolidated_report.complete
+              - __leapp_consolidated_report.changed
+              - __leapp_consolidated_report.reports_found == 6
+              - __leapp_consolidated_report.skipped_reports == []
+              - __leapp_consolidated_report.missing_hosts == []
+              - __leapp_consolidated_report.hosts | length == 6
+              - __leapp_consolidated_report.status_counts.blocked_remediable == 2
+              - __leapp_consolidated_report.status_counts.blocked_manual == 1
+              # Layout and coverage metadata
+              - __json.schema_version == 1
+              - __json.metadata.complete
+              - __json.metadata.reports_analyzed == 6
+              - __json.metadata.policy.known_inhibitors == [__leapp_cifs_key]
+              - not __json.metadata.policy.high_sev_as_inhibitors
+              - __json.summary.status_counts == __leapp_consolidated_report.status_counts
+              - __json.summary.blocking_findings == [__leapp_cgroups_key, __leapp_nfs_key, __leapp_error_key]
+              # Every host has a status, also the host with no findings
+              - __json.hosts['alpha.example.com'].status == 'blocked_remediable'
+              - __json.hosts['alpha.example.com'].remediate_tasks == ['leapp_cgroups-v1_enabled']
+              # beta's report uses the old schema, with "flags" instead of "groups"
+              - __json.hosts['beta.example.com'].status == 'blocked_remediable'
+              - __json.hosts['gamma.example.com'].status == 'blocked_manual'
+              - __json.hosts['gamma.example.com'].report_hostname == 'gamma.prod.example.com'
+              - __json.hosts['delta.example.com'].status == 'error'
+              # epsilon passes only because its inhibitor is known
+              - __json.hosts['epsilon.example.com'].status == 'warnings'
+              - __json.hosts['epsilon.example.com'].counts.known == 1
+              - __json.hosts['epsilon.example.com'].counts.blocking == 0
+              - __json.hosts[inventory_hostname].status == 'ready'
+              - __json.hosts['alpha.example.com'].report == 'alpha.example.com/leapp-report.json'
+              # "inhibitor" is a flag on the finding, the severity stays leapp's
+              - __cgroups.severity == 'high'
+              - __cgroups.inhibitor
+              - __cgroups.blocking
+              - __cgroups.remediate_task == 'leapp_cgroups-v1_enabled'
+              - __cgroups.hosts == ['alpha.example.com', 'beta.example.com', 'gamma.example.com']
+              - __cgroups.blocking_hosts == __cgroups.hosts
+              # Differing text across hosts is not unioned, the most common variant is kept
+              - __cgroups.variants == 2
+              - __cgroups.remediations | length == 1
+              - __cgroups.remediations[0].type == 'hint'
+              - __cgroups.summary == 'The system is configured to use cgroups-v1.'
+              # An inhibitor without a mapping, and a known inhibitor that no longer blocks
+              - __json.findings[__leapp_nfs_key].blocking
+              - __json.findings[__leapp_nfs_key].remediate_task is none
+              - __json.findings[__leapp_cifs_key].known
+              - __json.findings[__leapp_cifs_key].inhibitor
+              - not __json.findings[__leapp_cifs_key].blocking
+              - __json.findings[__leapp_cifs_key].blocking_hosts == []
+            success_msg: Consolidated report is complete and correct
+            fail_msg: Consolidated report content is wrong
+
+        - name: Scenario 1 | Consolidate the reports again
+          ansible.builtin.include_tasks: ../roles/analysis/tasks/consolidate_reports.yml
+          vars:
+            __leapp_reports_controller_dir: "{{ __leapp_test_workdir.path }}/valid"
+
+        - name: Scenario 1 | Assert re-running does not report a change
+          ansible.builtin.assert:
+            that:
+              - not __leapp_consolidated_report.changed
+              - __leapp_consolidated_report.hosts == __leapp_first_run.hosts
+            success_msg: Consolidation is idempotent
+            fail_msg: Consolidation reported a change on an unchanged input set
+
+        # ------------------------------------------------------------------
+        # Scenario 2: one fetched report cannot be parsed and the expected host has no report
+        # ------------------------------------------------------------------
+        - name: Scenario 2 | Create the per-host report directories
+          ansible.builtin.file:
+            path: "{{ __leapp_test_workdir.path }}/partial/{{ item }}.example.com"
+            state: directory
+            mode: "0755"
+          loop:
+            - alpha
+            - malformed
+
+        - name: Scenario 2 | Build a layout containing a malformed report
+          ansible.builtin.copy:
+            src: "{{ __leapp_fixtures_dir }}/{{ item }}.json"
+            dest: "{{ __leapp_test_workdir.path }}/partial/{{ item }}.example.com/leapp-report.json"
+            mode: "0644"
+          loop:
+            - alpha
+            - malformed
+
+        - name: Scenario 2 | Consolidate the reports
+          ansible.builtin.include_tasks: ../roles/analysis/tasks/consolidate_reports.yml
+          vars:
+            __leapp_reports_controller_dir: "{{ __leapp_test_workdir.path }}/partial"
+
+        - name: Scenario 2 | Read the generated report
+          ansible.builtin.slurp:
+            src: "{{ __leapp_test_workdir.path }}/partial/{{ __leapp_consolidated_json_basename }}"
+          register: __leapp_partial_output
+
+        - name: Scenario 2 | Assert the incomplete report is flagged but does not fail the play
+          vars:
+            __json: "{{ __leapp_partial_output.content | b64decode | from_json }}"
+          ansible.builtin.assert:
+            that:
+              # The play kept going and the parsable host is still represented
+              - not __leapp_consolidated_report.complete
+              - __leapp_consolidated_report.reports_found == 2
+              - __leapp_consolidated_report.skipped_reports | length == 1
+              - "'malformed.example.com' in __leapp_consolidated_report.skipped_reports[0].path"
+              - __leapp_consolidated_report.hosts == ['alpha.example.com']
+              # The play host is expected but has no report
+              - __leapp_consolidated_report.missing_hosts == [inventory_hostname]
+              # The file says so itself, for whoever opens it later
+              - not __json.metadata.complete
+              - __json.metadata.reports_skipped == 1
+              - __json.metadata.missing_hosts == [inventory_hostname]
+              - __json.hosts['alpha.example.com'].status == 'blocked_remediable'
+              - __json.hosts['malformed.example.com'].status == 'unparsable'
+              - __json.hosts['malformed.example.com'].report == 'malformed.example.com/leapp-report.json'
+              - __json.hosts[inventory_hostname].status == 'missing'
+              - __json.hosts[inventory_hostname].report is none
+              - __json.summary.status_counts.missing == 1
+              - __json.summary.status_counts.unparsable == 1
+            success_msg: Unparsable and missing reports are reported as an incomplete run
+            fail_msg: Unparsable or missing reports were not handled correctly
+
+        # ------------------------------------------------------------------
+        # Scenario 3: nothing was fetched at all
+        # ------------------------------------------------------------------
+        - name: Scenario 3 | Create an empty report directory
+          ansible.builtin.file:
+            path: "{{ __leapp_test_workdir.path }}/empty"
+            state: directory
+            mode: "0755"
+
+        - name: Scenario 3 | Consolidate the reports
+          ansible.builtin.include_tasks: ../roles/analysis/tasks/consolidate_reports.yml
+          vars:
+            __leapp_reports_controller_dir: "{{ __leapp_test_workdir.path }}/empty"
+
+        - name: Scenario 3 | Stat the output that must not have been written
+          ansible.builtin.stat:
+            path: "{{ __leapp_test_workdir.path }}/empty/{{ __leapp_consolidated_json_basename }}"
+          register: __leapp_empty_stat
+
+        - name: Scenario 3 | Assert no misleading empty report is produced
+          ansible.builtin.assert:
+            that:
+              - __leapp_consolidated_report.reports_found == 0
+              - not __leapp_consolidated_report.changed
+              - __leapp_consolidated_report.dest is none
+              - not __leapp_empty_stat.stat.exists
+            success_msg: An empty input set produces no misleading report
+            fail_msg: An empty input set produced a report that could be read as "no findings"
+
+      always:
+        - name: Remove the temporary working directory
+          ansible.builtin.file:
+            path: "{{ __leapp_test_workdir.path }}"
+            state: absent
+          when: __leapp_test_workdir.path is defined
+
+...
