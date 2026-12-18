@@ -1,0 +1,6 @@
+---
+bugfixes:
+  - analysis, upgrade - Store the reports of all hosts of a playbook run in the same timestamped
+    directory on the controller, including across ``serial`` batches and under the ``free``
+    strategy. Each host previously computed its own timestamp, so fetched reports could be split
+    across several directories.
