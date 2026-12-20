@@ -1,7 +1,6 @@
 ---
 - name: leapp_firewalld_allowzonedrifting | Set the "AllowZoneDrifting" in firewalld.conf to "no"
   when:
-    - ansible_facts['distribution'] == 'RedHat'
     - ansible_facts['distribution_major_version'] | int == 8
   block:
     - name: leapp_firewalld_allowzonedrifting | Set the "AllowZoneDrifting" in firewalld.conf to "no"

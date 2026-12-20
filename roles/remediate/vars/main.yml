@@ -1,11 +1,11 @@
 ---
-# vars file for remediate
+# vars file for remediations
 __leapp_remediate_required_facts:
+  - architecture
   - date_time
   - distribution
+  - distribution_version
   - distribution_major_version
   - mounts
 __leapp_remediate_required_facts_subsets: "{{ ['!all', '!min'] +
   __leapp_remediate_required_facts }}"
-
-...
