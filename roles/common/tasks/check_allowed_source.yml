@@ -1,0 +1,14 @@
+# Refuse to run when the distribution of the source system is not one the
+# collection can upgrade or convert.
+---
+- name: check_allowed_source | Ensure ansible_facts used by role
+  ansible.builtin.include_tasks: set_facts.yml
+
+- name: check_allowed_source | Refuse a distribution the collection cannot upgrade or convert
+  ansible.builtin.assert:
+    that: __leapp_is_allowed_source_distribution
+    fail_msg: >-
+      The {{ ansible_facts['distribution'] }} distribution is not one the
+      collection can upgrade or convert. Running the remediations is not
+      recommended.
+    quiet: true
